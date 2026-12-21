@@ -2378,7 +2378,8 @@
           <select class="field-input" id="finFilterAdvisor" style="max-width:220px; display:none;" onchange="renderAdvisorMoney()">
             <option value="">All advisors</option>
           </select>
-          <button class="btn-ghost" onclick="loadAdvisorMoney(true)" style="margin-left:auto;">↻ Refresh</button>
+          <button class="btn-primary" onclick="openQuickEntry()" style="margin-left:auto;">＋ Add fee / reimbursement</button>
+          <button class="btn-ghost" onclick="loadAdvisorMoney(true)">↻ Refresh</button>
         </div>
         <div id="finTiles"></div>
         <div id="finTableWrap" style="margin-top:8px;">
@@ -2580,6 +2581,59 @@
       <button class="btn-primary" id="ntSaveBtn" onclick="cdrawerSaveNewType()">Add type</button>
     </div>
     <span class="form-msg" id="ntMsg"></span>
+  </div>
+</div>
+
+<!-- ═══════ Quick entry: ad-hoc consulting fee / reimbursement + receipt ═══════ -->
+<div class="newtype-overlay" id="quickEntryOverlay" onclick="closeQuickEntry(event)">
+  <div class="newtype-modal" onclick="event.stopPropagation()">
+    <h3 class="newtype-title">Add fee / reimbursement</h3>
+    <p class="newtype-sub">Log money you've charged or laid out on a client's behalf — even outside a formal task — and attach the receipt for later.</p>
+    <div class="newtype-grid">
+      <div>
+        <label class="field-label">Client</label>
+        <select class="field-input" id="qeClient" onchange="qeLoadCompanies()"></select>
+      </div>
+      <div>
+        <label class="field-label">Company (optional)</label>
+        <select class="field-input" id="qeCompany"><option value="">— No specific company —</option></select>
+      </div>
+    </div>
+    <label class="field-label">What was this for?</label>
+    <input class="field-input" id="qeTitle" type="text" placeholder="e.g. SECP name reservation fee / advisory call">
+    <div class="newtype-grid">
+      <div>
+        <label class="field-label">Consulting fee (PKR)</label>
+        <input class="field-input" id="qeFee" type="number" min="0" step="0.01" placeholder="0">
+      </div>
+      <div>
+        <label class="field-label">Reimbursement (PKR)</label>
+        <input class="field-input" id="qeReim" type="number" min="0" step="0.01" placeholder="0">
+      </div>
+      <div>
+        <label class="field-label">Date</label>
+        <input class="field-input" id="qeDate" type="date">
+      </div>
+    </div>
+    <div class="newtype-grid">
+      <div>
+        <label class="field-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="qeFeePaid" style="width:auto;margin:0;"> Fee already collected
+        </label>
+      </div>
+      <div>
+        <label class="field-label" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="qeReimPaid" style="width:auto;margin:0;"> Reimbursement already recovered
+        </label>
+      </div>
+    </div>
+    <label class="field-label">Receipt (optional — attach the bill/invoice)</label>
+    <input class="field-input" id="qeFile" type="file" accept="image/*,application/pdf" style="padding:8px;">
+    <div class="newtype-actions">
+      <button class="btn-ghost" onclick="closeQuickEntry()">Cancel</button>
+      <button class="btn-primary" id="qeSaveBtn" onclick="submitQuickEntry()">Save entry</button>
+    </div>
+    <span class="form-msg" id="qeMsg"></span>
   </div>
 </div>
 
@@ -7192,6 +7246,139 @@
   let finLoaded = false;
   const finMoney = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
 
+  // ─── Quick entry: ad-hoc consulting fee / reimbursement + receipt ───
+  // Creates a completed curator_tasks row (so it rolls up in the Overview and
+  // is visible to the client like any delivered task) and, if a file is given,
+  // attaches it as a receipt (curator_files, kind:'receipt') retrievable later.
+  window.openQuickEntry = async function () {
+    const sel = $('qeClient');
+    if (!sel) return;
+    // Make sure we have the client list (Overview may be the first tab opened).
+    if (!clientsCache.length) {
+      try {
+        const { data } = await sb.from('curator_clients').select('*').order('created_at', { ascending: false });
+        clientsCache = data || [];
+      } catch (e) { /* non-fatal */ }
+    }
+    if (!clientsCache.length) { alert('Add a client first — then you can log fees and reimbursements against them.'); return; }
+    sel.innerHTML = clientsCache.map(c =>
+      `<option value="${c.id}">${escapeHtml(c.full_name || c.email || 'Client')}</option>`).join('');
+    // Reset fields
+    $('qeTitle').value = '';
+    $('qeFee').value = '';
+    $('qeReim').value = '';
+    $('qeFeePaid').checked = false;
+    $('qeReimPaid').checked = false;
+    const f = $('qeFile'); if (f) f.value = '';
+    const d = $('qeDate'); if (d) d.value = new Date().toISOString().slice(0, 10);
+    $('qeMsg').textContent = '';
+    await qeLoadCompanies();
+    $('quickEntryOverlay').classList.add('visible');
+  };
+
+  window.qeLoadCompanies = async function () {
+    const clientId = $('qeClient') && $('qeClient').value;
+    const sel = $('qeCompany');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">— No specific company —</option>';
+    if (!clientId) return;
+    const { data } = await sb.from('curator_companies')
+      .select('id, name, is_primary')
+      .eq('client_id', clientId)
+      .order('is_primary', { ascending: false })
+      .order('created_at', { ascending: true });
+    (data || []).forEach(co => {
+      sel.innerHTML += `<option value="${co.id}">${escapeHtml(co.name)}</option>`;
+    });
+  };
+
+  window.closeQuickEntry = function (e) {
+    if (e && e.target && e.target.id !== 'quickEntryOverlay') return;
+    const ov = $('quickEntryOverlay'); if (ov) ov.classList.remove('visible');
+  };
+
+  window.submitQuickEntry = async function () {
+    const clientId = $('qeClient').value;
+    const companyId = $('qeCompany').value || null;
+    const title = ($('qeTitle').value || '').trim();
+    const fee = parseFloat($('qeFee').value) || 0;
+    const reim = parseFloat($('qeReim').value) || 0;
+    const feePaid = $('qeFeePaid').checked;
+    const reimPaid = $('qeReimPaid').checked;
+    const dateStr = $('qeDate').value;
+    const file = $('qeFile').files && $('qeFile').files[0];
+    const msg = $('qeMsg');
+    const btn = $('qeSaveBtn');
+
+    if (!clientId) { msg.textContent = 'Choose a client.'; return; }
+    if (!title) { msg.textContent = 'Say what this was for.'; return; }
+    if (fee <= 0 && reim <= 0) { msg.textContent = 'Enter a consulting fee or a reimbursement amount.'; return; }
+
+    btn.disabled = true;
+    msg.style.color = '';
+    msg.textContent = 'Saving…';
+    const nowISO = new Date().toISOString();
+    const completedISO = dateStr ? new Date(dateStr + 'T12:00:00').toISOString() : nowISO;
+
+    // 1) The entry itself — a completed task so it rolls up and the client sees it.
+    const { data: task, error } = await sb.from('curator_tasks').insert({
+      client_id: clientId,
+      company_id: companyId,
+      title: title,
+      status: 'completed',
+      done_by: 'curator',
+      completed_at: completedISO,
+      service_fee: fee > 0 ? fee : null,
+      reimbursement: reim > 0 ? reim : null,
+      fee_paid: feePaid,
+      fee_paid_at: feePaid ? nowISO : null,
+      reimbursement_paid: reimPaid,
+      reimbursement_paid_at: reimPaid ? nowISO : null,
+      created_by: currentUser.id
+    }).select().single();
+    if (error) { btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'Could not save: ' + error.message; return; }
+
+    // 2) Optional receipt → storage + curator_files (kind: receipt), linked to the task.
+    if (file) {
+      try {
+        if (file.size > 20 * 1024 * 1024) throw new Error('Receipt is too big (max 20 MB).');
+        msg.textContent = 'Uploading receipt…';
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const coPart = companyId ? (companyId + '/') : '';
+        const path = `${clientId}/${coPart}receipts/${Date.now()}_${safeName}`;
+        const { error: stErr } = await sb.storage.from('curator-files').upload(path, file, { upsert: false, contentType: file.type });
+        if (stErr) throw stErr;
+        const { error: fErr } = await sb.from('curator_files').insert({
+          client_id: clientId,
+          company_id: companyId,
+          task_id: task.id,
+          category: 'other',
+          filename: file.name,
+          storage_path: path,
+          file_size: file.size,
+          mime_type: file.type || null,
+          uploaded_by: currentUser.id,
+          uploader_role: 'advisor',
+          status: 'fulfilled',
+          kind: 'receipt'
+        });
+        if (fErr) throw fErr;
+      } catch (e) {
+        // Entry saved; only the receipt failed — tell the advisor, don't lose the entry.
+        btn.disabled = false;
+        msg.style.color = 'var(--rose, #ab4232)';
+        msg.textContent = 'Entry saved, but the receipt failed: ' + (e.message || e) + '. You can attach it later from the client\u2019s task.';
+        try { if (typeof loadAdvisorMoney === 'function') loadAdvisorMoney(true); } catch (_) {}
+        return;
+      }
+    }
+
+    // 3) Refresh the Overview so the new numbers + row appear.
+    try { if (typeof loadAdvisorMoney === 'function') await loadAdvisorMoney(true); } catch (_) {}
+    btn.disabled = false;
+    closeQuickEntry();
+  };
+
   async function loadAdvisorMoney(force) {
     const wrap = $('finTableWrap');
     if (finLoaded && !force) { renderAdvisorMoney(); return; }
@@ -7304,7 +7491,7 @@
     );
 
     if (!rows.length) {
-      wrap.innerHTML = `<div class="dl-empty"><strong>Nothing billed yet.</strong>Fees and reimbursements you add on client tasks will roll up here.</div>`;
+      wrap.innerHTML = `<div class="dl-empty"><strong>Nothing billed yet.</strong>Fees and reimbursements you add on client tasks — or log directly here — will roll up.<br><button class="btn-primary" style="margin-top:14px;" onclick="openQuickEntry()">＋ Add fee / reimbursement</button></div>`;
       return;
     }
 
