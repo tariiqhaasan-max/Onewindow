@@ -5818,18 +5818,20 @@
     let cur = (typeof finTasksCache !== 'undefined' ? finTasksCache.find(t => t.id === taskId) : null)
            || (typeof cdrawerTasksCache !== 'undefined' ? cdrawerTasksCache.find(t => t.id === taskId) : null);
     const next = cur ? !cur[field] : true;
-    const upd = {};
-    upd[field] = next;
-    upd[atField] = next ? new Date().toISOString() : null;
-    const { data, error } = await sb.from('curator_tasks').update(upd).eq('id', taskId).select().single();
+    // Firm-wide: go through a security-definer RPC so an advisor can settle a
+    // fee/reimbursement on ANY client (a direct cross-advisor update is RLS-blocked).
+    const { error } = await sb.rpc('curator_set_task_paid', { _task_id: taskId, _kind: kind, _paid: next });
     if (error) { alert('Could not update payment status: ' + error.message); return null; }
-    // Merge (preserving any joined curator_clients / curator_companies already cached)
+    const patch = {};
+    patch[field] = next;
+    patch[atField] = next ? new Date().toISOString() : null;
+    // Merge into every in-memory cache (preserving joined client/company data)
     [typeof finTasksCache !== 'undefined' ? finTasksCache : [],
      typeof cdrawerTasksCache !== 'undefined' ? cdrawerTasksCache : []].forEach(arr => {
       const i = arr.findIndex(t => t.id === taskId);
-      if (i >= 0) arr[i] = Object.assign({}, arr[i], data);
+      if (i >= 0) arr[i] = Object.assign({}, arr[i], patch);
     });
-    return data;
+    return patch;
   }
 
   window.cdrawerToggleTaskPaid = async function (taskId, kind) {
@@ -7239,10 +7241,12 @@
   // ════════════════════════════════════════════════════════════════════
   // ADVISOR OVERVIEW / MONEY (top-level tab — practice-wide finances)
   //   Work delivered, consulting fees, reimbursements laid out on clients'
-  //   behalf, and what's still owed. RLS scopes curator_tasks to the
-  //   advisor's own clients (super_admin sees all, with an advisor filter).
+  //   behalf, and what's still owed. FIRM-WIDE: every active advisor sees &
+  //   can settle every client's finances (via security-definer RPCs), with
+  //   an advisor filter to narrow to one colleague's book.
   // ════════════════════════════════════════════════════════════════════
   let finTasksCache = [];
+  let finPickerClients = [];   // firm-wide client list for the quick-entry picker
   let finLoaded = false;
   const finMoney = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
 
@@ -7253,16 +7257,28 @@
   window.openQuickEntry = async function () {
     const sel = $('qeClient');
     if (!sel) return;
-    // Make sure we have the client list (Overview may be the first tab opened).
-    if (!clientsCache.length) {
-      try {
-        const { data } = await sb.from('curator_clients').select('*').order('created_at', { ascending: false });
-        clientsCache = data || [];
-      } catch (e) { /* non-fatal */ }
+    // Firm-wide: every client under every advisor. RLS scopes a direct
+    // curator_clients read to assigned clients, so use the security-definer
+    // RPC (gated to active advisors) to list the whole practice.
+    sel.innerHTML = `<option value="">Loading clients…</option>`;
+    const { data: picker, error: pErr } = await sb.rpc('curator_picker_clients');
+    if (pErr) {
+      alert('Could not load clients: ' + pErr.message + '\n\nIf the function is missing, run db/2026-12-21-firm-wide-finances.sql in Supabase.');
+      return;
     }
-    if (!clientsCache.length) { alert('Add a client first — then you can log fees and reimbursements against them.'); return; }
-    sel.innerHTML = clientsCache.map(c =>
-      `<option value="${c.id}">${escapeHtml(c.full_name || c.email || 'Client')}</option>`).join('');
+    finPickerClients = picker || [];
+    if (!finPickerClients.length) { alert('No clients in the portal yet — add a client first, then you can log fees and reimbursements against them.'); return; }
+    // Group by advisor so you can see whose client each one is.
+    const groups = new Map();
+    finPickerClients.forEach(c => {
+      const key = c.advisor_name || 'Unassigned';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(c);
+    });
+    sel.innerHTML = [...groups.entries()].map(([adv, list]) =>
+      `<optgroup label="${escapeHtml(adv)}">` +
+      list.map(c => `<option value="${c.id}">${escapeHtml(c.full_name || c.email || 'Client')}</option>`).join('') +
+      `</optgroup>`).join('');
     // Reset fields
     $('qeTitle').value = '';
     $('qeFee').value = '';
@@ -7282,11 +7298,8 @@
     if (!sel) return;
     sel.innerHTML = '<option value="">— No specific company —</option>';
     if (!clientId) return;
-    const { data } = await sb.from('curator_companies')
-      .select('id, name, is_primary')
-      .eq('client_id', clientId)
-      .order('is_primary', { ascending: false })
-      .order('created_at', { ascending: true });
+    // Firm-wide: companies for any client (RLS-safe security-definer RPC).
+    const { data } = await sb.rpc('curator_picker_companies', { _client_id: clientId });
     (data || []).forEach(co => {
       sel.innerHTML += `<option value="${co.id}">${escapeHtml(co.name)}</option>`;
     });
@@ -7321,22 +7334,20 @@
     const completedISO = dateStr ? new Date(dateStr + 'T12:00:00').toISOString() : nowISO;
 
     // 1) The entry itself — a completed task so it rolls up and the client sees it.
-    const { data: task, error } = await sb.from('curator_tasks').insert({
-      client_id: clientId,
-      company_id: companyId,
-      title: title,
-      status: 'completed',
-      done_by: 'curator',
-      completed_at: completedISO,
-      service_fee: fee > 0 ? fee : null,
-      reimbursement: reim > 0 ? reim : null,
-      fee_paid: feePaid,
-      fee_paid_at: feePaid ? nowISO : null,
-      reimbursement_paid: reimPaid,
-      reimbursement_paid_at: reimPaid ? nowISO : null,
-      created_by: currentUser.id
-    }).select().single();
+    //    Firm-wide: via security-definer RPC so it works for ANY client, not
+    //    only ones assigned to this advisor (a direct insert would be RLS-blocked).
+    const { data: newTaskId, error } = await sb.rpc('curator_log_fee_entry', {
+      _client_id: clientId,
+      _company_id: companyId,
+      _title: title,
+      _service_fee: fee > 0 ? fee : null,
+      _reimbursement: reim > 0 ? reim : null,
+      _fee_paid: feePaid,
+      _reimbursement_paid: reimPaid,
+      _completed_at: completedISO
+    });
     if (error) { btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'Could not save: ' + error.message; return; }
+    const task = { id: newTaskId };
 
     // 2) Optional receipt → storage + curator_files (kind: receipt), linked to the task.
     if (file) {
@@ -7384,33 +7395,47 @@
     if (finLoaded && !force) { renderAdvisorMoney(); return; }
     if (wrap) wrap.innerHTML = `<div class="placeholder"><h4 class="placeholder-title">Loading…</h4></div>`;
 
-    // Need client→advisor mapping for the super-admin advisor filter.
-    if (isSuperAdmin && clientsCache.length === 0 && typeof loadClients === 'function') {
-      try { await loadClients(); } catch (e) { /* non-fatal */ }
-    }
-
-    const { data, error } = await sb
-      .from('curator_tasks')
-      .select('*, curator_clients(id, full_name, email), curator_companies(id, name, annual_retainer, retainer_accepted_at)')
-      .order('completed_at', { ascending: false, nullsFirst: false });
+    // Firm-wide: every active advisor sees every client's finances. RLS would
+    // otherwise scope curator_tasks to assigned clients, so we go through a
+    // security-definer RPC (gated to active advisors) that returns all tasks.
+    const { data, error } = await sb.rpc('curator_advisor_finances');
 
     if (error) {
-      if (wrap) wrap.innerHTML = `<div class="placeholder"><h4 class="placeholder-title">Could not load.</h4><p>${escapeHtml(error.message)}</p></div>`;
+      if (wrap) wrap.innerHTML = `<div class="placeholder"><h4 class="placeholder-title">Could not load.</h4><p>${escapeHtml(error.message)}</p><p class="fin-sub" style="margin-top:8px;">If this says the function is missing, run the migration <code>db/2026-12-21-firm-wide-finances.sql</code> in Supabase.</p></div>`;
       return;
     }
 
-    finTasksCache = data || [];
+    // Reshape flat RPC rows into the nested shape the renderer expects.
+    finTasksCache = (data || []).map(r => ({
+      id: r.id, client_id: r.client_id, company_id: r.company_id,
+      title: r.title, status: r.status,
+      service_fee: r.service_fee, reimbursement: r.reimbursement,
+      fee_paid: r.fee_paid, reimbursement_paid: r.reimbursement_paid,
+      completed_at: r.completed_at,
+      assigned_advisor_id: r.assigned_advisor_id,
+      curator_clients: r.client_id ? { id: r.client_id, full_name: r.client_name, email: r.client_email } : null,
+      curator_companies: r.company_id ? { id: r.company_id, name: r.company_name, annual_retainer: r.company_annual_retainer, retainer_accepted_at: r.company_retainer_accepted_at } : null
+    }));
     finLoaded = true;
 
-    // Populate advisor filter (super admin only) from clientsCache.
+    // Advisor filter — built from the firm-wide data itself (shown when the
+    // practice has more than one advisor, so you can view a colleague's book).
     const sel = $('finFilterAdvisor');
-    if (sel && isSuperAdmin && clientsCache.length) {
+    if (sel) {
       const names = {};
-      clientsCache.forEach(c => { if (c.assigned_advisor_id && c.advisor_name) names[c.assigned_advisor_id] = c.advisor_name; });
-      const ids = [...new Set(clientsCache.map(c => c.assigned_advisor_id).filter(Boolean))];
-      sel.style.display = '';
-      sel.innerHTML = `<option value="">All advisors</option>` +
-        ids.map(id => `<option value="${id}">${escapeHtml(names[id] || id)}</option>`).join('');
+      finTasksCache.forEach(t => { if (t.assigned_advisor_id) names[t.assigned_advisor_id] = names[t.assigned_advisor_id] || null; });
+      (data || []).forEach(r => { if (r.assigned_advisor_id && r.advisor_name) names[r.assigned_advisor_id] = r.advisor_name; });
+      const ids = Object.keys(names);
+      if (ids.length >= 2) {
+        const keep = sel.value;
+        sel.style.display = '';
+        sel.innerHTML = `<option value="">All advisors</option>` +
+          ids.map(id => `<option value="${id}">${escapeHtml(names[id] || 'Unassigned')}</option>`).join('') +
+          `<option value="__none">— Unassigned —</option>`;
+        sel.value = keep;
+      } else {
+        sel.style.display = 'none';
+      }
     }
 
     renderAdvisorMoney();
@@ -7421,12 +7446,13 @@
     const wrap  = $('finTableWrap');
     if (!tiles || !wrap) return;
 
-    // Advisor filter (super admin): keep only tasks whose client is assigned to them.
+    // Advisor filter: narrow to one colleague's book (or unassigned clients).
     let tasks = finTasksCache;
     const advFilter = (($('finFilterAdvisor') || {}).value) || '';
-    if (advFilter) {
-      const ids = new Set(clientsCache.filter(c => c.assigned_advisor_id === advFilter).map(c => c.id));
-      tasks = tasks.filter(t => ids.has(t.client_id));
+    if (advFilter === '__none') {
+      tasks = tasks.filter(t => !t.assigned_advisor_id);
+    } else if (advFilter) {
+      tasks = tasks.filter(t => t.assigned_advisor_id === advFilter);
     }
 
     // Aggregate — practice totals + per-client rollups.
