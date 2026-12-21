@@ -851,30 +851,51 @@
   .stat-meta { font-size: 12px; color: var(--ink-soft); margin: 6px 0 0; }
 
   /* Advisor money / finance dashboard */
-  .fin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .fin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
   @media (max-width: 980px) { .fin-grid { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 560px) { .fin-grid { grid-template-columns: 1fr; } }
-  .fin-card { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 6px; padding: 18px 20px; }
-  .fin-card.is-work { border-top-color: var(--navy); }
-  .fin-card.is-receivable { border-top-color: var(--rose); }
-  .fin-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 8px; font-weight: 700; }
-  .fin-value { font-family: var(--font-serif); font-size: 30px; color: var(--navy); margin: 0; font-weight: 500; line-height: 1.05; }
+  .fin-card {
+    --accent: var(--gold); --accent-soft: #f4ecdd;
+    position: relative; background: linear-gradient(180deg, #ffffff 0%, #fcfcfb 100%);
+    border: 1px solid var(--line); border-radius: 14px; padding: 20px 20px 18px;
+    box-shadow: 0 1px 2px rgba(31,34,39,.04), 0 10px 24px -16px rgba(31,34,39,.22);
+    transition: transform .2s ease, box-shadow .2s ease; overflow: hidden;
+  }
+  .fin-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); opacity: .9; }
+  .fin-card:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(31,34,39,.05), 0 20px 36px -18px rgba(31,34,39,.32); }
+  .fin-card.is-work { --accent: var(--navy); --accent-soft: #e8ebf0; }
+  .fin-card.is-reimb { --accent: #3f7d8c; --accent-soft: #e2eef1; }
+  .fin-card.is-receivable { --accent: var(--rose); --accent-soft: #fae6e2; }
+  .fin-card-head { display: flex; align-items: center; gap: 11px; margin-bottom: 14px; }
+  .fin-ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+  .fin-ico svg { width: 18px; height: 18px; display: block; }
+  .fin-label { font-size: 10px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--ink-soft); margin: 0; font-weight: 700; line-height: 1.3; }
+  .fin-value { font-family: var(--font-serif); font-size: 33px; color: var(--navy); margin: 0; font-weight: 500; line-height: 1.02; letter-spacing: -.3px; }
   .fin-card.is-receivable .fin-value { color: var(--rose); }
-  .fin-sub { font-size: 11.5px; color: var(--ink-soft); margin: 7px 0 0; }
-  .fin-table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-  .fin-table th { text-align: left; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; padding: 11px 14px; border-bottom: 1px solid var(--line); background: var(--cream); }
-  .fin-table td { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); font-size: 13px; color: var(--ink); vertical-align: top; }
+  .fin-sub { font-size: 11.5px; color: var(--ink-soft); margin: 8px 0 0; }
+  .fin-meter { height: 6px; border-radius: 5px; background: var(--line-soft); margin-top: 15px; overflow: hidden; }
+  .fin-meter > span { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .55s cubic-bezier(.4,0,.2,1); }
+  .fin-meter-cap { font-size: 10.5px; color: var(--ink-faint); margin-top: 7px; letter-spacing: .3px; font-weight: 600; }
+  .fin-section-title { font-family: var(--font-serif); font-size: 20px; color: var(--navy); margin: 0 0 14px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .fin-section-title small { font-family: inherit; font-size: 10.5px; letter-spacing: .6px; color: var(--ink-faint); font-weight: 700; text-transform: uppercase; font-family: Georgia, serif; }
+  .fin-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(31,34,39,.04), 0 10px 24px -18px rgba(31,34,39,.2); }
+  .fin-table th { text-align: left; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--navy); font-weight: 700; padding: 13px 16px; border-bottom: 1.5px solid var(--line); background: linear-gradient(180deg, #fbfbfa, #f4f5f6); }
+  .fin-table td { padding: 13px 16px; border-bottom: 1px solid var(--line-soft); font-size: 13px; color: var(--ink); vertical-align: top; }
+  .fin-table tbody tr:last-child td { border-bottom: none; }
   .fin-table th.num, .fin-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .fin-client-row { cursor: pointer; }
-  .fin-client-row:hover { background: var(--line-soft); }
-  .fin-client-row .fin-caret { color: var(--ink-faint); font-size: 10px; margin-right: 6px; transition: transform .15s; display: inline-block; }
-  .fin-client-row.open .fin-caret { transform: rotate(90deg); }
+  .fin-client-row { cursor: pointer; transition: background .12s; }
+  .fin-client-row:hover { background: #faf9f7; }
+  .fin-client-row.open { background: var(--accent-soft, #f7f5f1); }
+  .fin-client-row td:first-child { box-shadow: inset 3px 0 0 transparent; transition: box-shadow .12s; }
+  .fin-client-row.open td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
+  .fin-client-row .fin-caret { color: var(--ink-faint); font-size: 10px; margin-right: 8px; transition: transform .18s; display: inline-block; }
+  .fin-client-row.open .fin-caret { transform: rotate(90deg); color: var(--gold); }
   .fin-client-name { font-weight: 600; color: var(--navy); }
-  .fin-retainer-chip { display: inline-block; font-size: 10px; font-weight: 700; color: #2f7d46; background: #eaf5ec; border: 1px solid #bfe0c6; border-radius: 4px; padding: 1px 6px; margin-left: 7px; vertical-align: middle; }
+  .fin-retainer-chip { display: inline-block; font-size: 10px; font-weight: 700; color: #2f7d46; background: #eaf5ec; border: 1px solid #bfe0c6; border-radius: 20px; padding: 1px 9px; margin-left: 8px; vertical-align: middle; }
   .fin-owed { color: var(--rose); font-weight: 700; }
   .fin-zero { color: var(--ink-faint); }
-  .fin-detail > td { background: var(--cream); padding: 0; }
-  .fin-detail-inner { padding: 6px 14px 12px 32px; }
+  .fin-detail > td { background: #fbfaf8; padding: 0; }
+  .fin-detail-inner { padding: 6px 16px 14px 40px; }
   .fin-task-line { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
   .fin-task-line:last-child { border-bottom: none; }
   .fin-task-title { color: var(--ink); font-weight: 500; }
@@ -7486,27 +7507,42 @@
     const feeOutstanding  = feeCharged - feeCollected;
     const reimOutstanding = reimOut - reimRec;
     const owed = feeOutstanding + reimOutstanding;
+    const totalBilled    = feeCharged + reimOut;
+    const totalCollected = feeCollected + reimRec;
+
+    const pct = (a, b) => b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0;
+    const meter = (p, cap) => `<div class="fin-meter"><span style="width:${p}%"></span></div><div class="fin-meter-cap">${cap}</div>`;
+    const ICO = {
+      work: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8.5-8.5"/><path d="M20.5 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2h9"/></svg>',
+      fee:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></svg>',
+      reimb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 15.5 15.5 8.5M9.5 8.5h6v6"/></svg>',
+      recv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 8.5 15.5M14.5 15.5h-6v-6"/></svg>'
+    };
 
     tiles.innerHTML = `<div class="fin-grid">
       <div class="fin-card is-work">
-        <p class="fin-label">Work delivered</p>
+        <div class="fin-card-head"><span class="fin-ico">${ICO.work}</span><p class="fin-label">Work delivered</p></div>
         <p class="fin-value">${completed}</p>
         <p class="fin-sub">${open} open · ${completed + open} task${completed + open === 1 ? '' : 's'} total</p>
+        ${meter(pct(completed, completed + open), `${pct(completed, completed + open)}% delivered`)}
       </div>
       <div class="fin-card">
-        <p class="fin-label">Consulting fees earned</p>
+        <div class="fin-card-head"><span class="fin-ico">${ICO.fee}</span><p class="fin-label">Consulting fees earned</p></div>
         <p class="fin-value">${finMoney(feeCharged)}</p>
         <p class="fin-sub">${finMoney(feeCollected)} collected · ${finMoney(feeOutstanding)} due</p>
+        ${meter(pct(feeCollected, feeCharged), `${pct(feeCollected, feeCharged)}% collected`)}
       </div>
-      <div class="fin-card">
-        <p class="fin-label">Reimbursements paid on behalf</p>
+      <div class="fin-card is-reimb">
+        <div class="fin-card-head"><span class="fin-ico">${ICO.reimb}</span><p class="fin-label">Reimbursements paid on behalf</p></div>
         <p class="fin-value">${finMoney(reimOut)}</p>
         <p class="fin-sub">${finMoney(reimRec)} recovered · ${finMoney(reimOutstanding)} to recover</p>
+        ${meter(pct(reimRec, reimOut), `${pct(reimRec, reimOut)}% recovered`)}
       </div>
       <div class="fin-card is-receivable">
-        <p class="fin-label">Owed to you (receivable)</p>
+        <div class="fin-card-head"><span class="fin-ico">${ICO.recv}</span><p class="fin-label">Owed to you (receivable)</p></div>
         <p class="fin-value">${finMoney(owed)}</p>
         <p class="fin-sub">${finMoney(feeOutstanding)} fees + ${finMoney(reimOutstanding)} reimbursements</p>
+        ${meter(pct(totalCollected, totalBilled), `${pct(totalCollected, totalBilled)}% of billings settled`)}
       </div>
     </div>`;
 
@@ -7561,7 +7597,8 @@
         <tr class="fin-detail" id="finDetail-${c.clientId}" style="display:none;"><td colspan="5"><div class="fin-detail-inner">${taskLines || '<div class="fin-task-co" style="padding:8px 0;">No priced tasks for this client yet.</div>'}</div></td></tr>`;
     };
 
-    wrap.innerHTML = `<table class="fin-table">
+    wrap.innerHTML = `<h3 class="fin-section-title">By client <small>${rows.length} client${rows.length === 1 ? '' : 's'} · tap a row for task detail</small></h3>
+    <table class="fin-table">
       <thead><tr>
         <th>Client</th>
         <th class="num">Consulting fees</th>
