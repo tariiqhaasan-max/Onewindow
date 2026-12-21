@@ -850,6 +850,43 @@
   }
   .stat-meta { font-size: 12px; color: var(--ink-soft); margin: 6px 0 0; }
 
+  /* Advisor money / finance dashboard */
+  .fin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  @media (max-width: 980px) { .fin-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .fin-grid { grid-template-columns: 1fr; } }
+  .fin-card { background: var(--paper); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 6px; padding: 18px 20px; }
+  .fin-card.is-work { border-top-color: var(--navy); }
+  .fin-card.is-receivable { border-top-color: var(--rose); }
+  .fin-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 8px; font-weight: 700; }
+  .fin-value { font-family: var(--font-serif); font-size: 30px; color: var(--navy); margin: 0; font-weight: 500; line-height: 1.05; }
+  .fin-card.is-receivable .fin-value { color: var(--rose); }
+  .fin-sub { font-size: 11.5px; color: var(--ink-soft); margin: 7px 0 0; }
+  .fin-table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .fin-table th { text-align: left; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; padding: 11px 14px; border-bottom: 1px solid var(--line); background: var(--cream); }
+  .fin-table td { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); font-size: 13px; color: var(--ink); vertical-align: top; }
+  .fin-table th.num, .fin-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fin-client-row { cursor: pointer; }
+  .fin-client-row:hover { background: var(--line-soft); }
+  .fin-client-row .fin-caret { color: var(--ink-faint); font-size: 10px; margin-right: 6px; transition: transform .15s; display: inline-block; }
+  .fin-client-row.open .fin-caret { transform: rotate(90deg); }
+  .fin-client-name { font-weight: 600; color: var(--navy); }
+  .fin-retainer-chip { display: inline-block; font-size: 10px; font-weight: 700; color: #2f7d46; background: #eaf5ec; border: 1px solid #bfe0c6; border-radius: 4px; padding: 1px 6px; margin-left: 7px; vertical-align: middle; }
+  .fin-owed { color: var(--rose); font-weight: 700; }
+  .fin-zero { color: var(--ink-faint); }
+  .fin-detail > td { background: var(--cream); padding: 0; }
+  .fin-detail-inner { padding: 6px 14px 12px 32px; }
+  .fin-task-line { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 12.5px; }
+  .fin-task-line:last-child { border-bottom: none; }
+  .fin-task-title { color: var(--ink); font-weight: 500; }
+  .fin-task-co { font-size: 11px; color: var(--ink-faint); margin-top: 1px; }
+  .fin-task-money { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+  .fin-paid-toggle { font-size: 11px; border: 1px solid var(--line); background: var(--paper); border-radius: 5px; padding: 3px 9px; cursor: pointer; color: var(--ink-soft); white-space: nowrap; font-weight: 600; }
+  .fin-paid-toggle:hover { border-color: var(--ink-faint); }
+  .fin-paid-toggle.paid { background: #eaf5ec; border-color: #bfe0c6; color: #2f7d46; }
+  .fin-paid-toggle.owed { background: #fdecea; border-color: #f3c9c2; color: var(--rose); }
+  .fin-foot td { font-weight: 700; color: var(--navy); border-top: 2px solid var(--line); background: var(--cream); }
+  .ctp-paidrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
   /* Forms */
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
   @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
@@ -2331,6 +2368,24 @@
 
       <!-- ═══════ ADVISOR VIEW TABS ═══════ -->
 
+      <section class="tab-pane" id="tab-advisor-money" data-role="advisor">
+        <div class="pane-header">
+          <p class="pane-eyebrow">Your practice</p>
+          <h1 class="pane-title">Overview</h1>
+          <p class="pane-sub">Work delivered, fees you've earned, money you've laid out on clients' behalf, and what's still owed to you — across every client.</p>
+        </div>
+        <div style="display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; align-items:center;">
+          <select class="field-input" id="finFilterAdvisor" style="max-width:220px; display:none;" onchange="renderAdvisorMoney()">
+            <option value="">All advisors</option>
+          </select>
+          <button class="btn-ghost" onclick="loadAdvisorMoney(true)" style="margin-left:auto;">↻ Refresh</button>
+        </div>
+        <div id="finTiles"></div>
+        <div id="finTableWrap" style="margin-top:8px;">
+          <div class="placeholder"><h4 class="placeholder-title">Loading…</h4></div>
+        </div>
+      </section>
+
       <section class="tab-pane" id="tab-leads" data-role="advisor">
         <div class="pane-header">
           <p class="pane-eyebrow">Pipeline</p>
@@ -2654,6 +2709,7 @@
 
     // Lazy-load tab data
     if (isAdvisorMode) {
+      if (name === 'advisor-money') loadAdvisorMoney();
       if (name === 'leads' && isSuperAdmin && leadsCache.length === 0) loadLeads();
       if (name === 'clients' && clientsCache.length === 0) loadClients();
       if (name === 'advisors' && isSuperAdmin) loadAdvisors();
@@ -2672,7 +2728,8 @@
       if (isSuperAdmin) {
         nav.innerHTML = `
           <div class="app-nav-section">Advisor</div>
-          <div class="app-nav-item active" data-tab="leads"              onclick="switchTab('leads')">Leads</div>
+          <div class="app-nav-item active" data-tab="advisor-money"       onclick="switchTab('advisor-money')">Overview</div>
+          <div class="app-nav-item"        data-tab="leads"              onclick="switchTab('leads')">Leads</div>
           <div class="app-nav-item"        data-tab="clients"            onclick="switchTab('clients')">Clients</div>
           <div class="app-nav-item"        data-tab="advisor-deadlines"  onclick="switchTab('advisor-deadlines')">Deadlines</div>
           <div class="app-nav-item"        data-tab="advisors"           onclick="switchTab('advisors')">Advisors</div>
@@ -2681,7 +2738,8 @@
       } else {
         nav.innerHTML = `
           <div class="app-nav-section">Advisor</div>
-          <div class="app-nav-item active" data-tab="clients"            onclick="switchTab('clients')">Clients</div>
+          <div class="app-nav-item active" data-tab="advisor-money"       onclick="switchTab('advisor-money')">Overview</div>
+          <div class="app-nav-item"        data-tab="clients"            onclick="switchTab('clients')">Clients</div>
           <div class="app-nav-item"        data-tab="advisor-deadlines"  onclick="switchTab('advisor-deadlines')">Deadlines</div>
           <div class="app-nav-item"        data-tab="advisor-profile"    onclick="switchTab('advisor-profile')">Profile</div>
         `;
@@ -2844,7 +2902,7 @@
 
       renderSidebar();
       showOnlyRolePanes('advisor');
-      switchTab(isSuperAdmin ? 'leads' : 'clients');
+      switchTab('advisor-money');
       // Hide notification bell in advisor mode
       const _nbWrap = $('notifWrap');
       if (_nbWrap) _nbWrap.style.display = 'none';
@@ -5352,6 +5410,18 @@
               <label class="ctp-field"><span>Reimbursement</span><input type="number" class="field-input" id="ctpReim-${task.id}" value="${task.reimbursement != null ? task.reimbursement : ''}" placeholder="0"></label>
               <button class="btn-ghost btn-row ctp-save" onclick="cdrawerSaveTaskPrice('${task.id}')">Save</button>
             </div>
+            ${(() => {
+              const hasFee  = task.service_fee != null && Number(task.service_fee) > 0;
+              const hasReim = task.reimbursement != null && Number(task.reimbursement) > 0;
+              if (!hasFee && !hasReim) return '';
+              const feeChip = hasFee
+                ? `<button class="fin-paid-toggle ${task.fee_paid ? 'paid' : 'owed'}" onclick="cdrawerToggleTaskPaid('${task.id}','fee')">${task.fee_paid ? 'Fee paid ✓' : 'Fee unpaid — mark paid'}</button>`
+                : '';
+              const reimChip = hasReim
+                ? `<button class="fin-paid-toggle ${task.reimbursement_paid ? 'paid' : 'owed'}" onclick="cdrawerToggleTaskPaid('${task.id}','reim')">${task.reimbursement_paid ? 'Reimbursement recovered ✓' : 'Reimbursement owed — mark recovered'}</button>`
+                : '';
+              return `<div class="ctp-paidrow">${feeChip}${reimChip}</div>`;
+            })()}
             ${retainerActive ? `<div class="ctp-note">Service fee is covered by the annual retainer. Reimbursement is billed to the client once a receipt is attached${taskHasReceipt ? ' (receipt attached ✓)' : ' (no receipt yet)'}.</div>` : ''}
           </div>`;
 
@@ -5683,6 +5753,41 @@
     if (idx >= 0) cdrawerTasksCache[idx] = data;
     renderCdrawerTasks();
     setTimeout(() => { const r = $('ctaskPrice-' + taskId); if (r) r.style.display = ''; }, 0);
+  };
+
+  // ── Payment tracking: mark a task's fee / reimbursement collected ──
+  // Shared by the task drawer and the advisor Overview ledger. Flips the
+  // paid flag, stamps the time, and keeps every in-memory cache in sync.
+  async function _setTaskPaid(taskId, kind) {
+    const field   = kind === 'fee' ? 'fee_paid'    : 'reimbursement_paid';
+    const atField = kind === 'fee' ? 'fee_paid_at' : 'reimbursement_paid_at';
+    let cur = (typeof finTasksCache !== 'undefined' ? finTasksCache.find(t => t.id === taskId) : null)
+           || (typeof cdrawerTasksCache !== 'undefined' ? cdrawerTasksCache.find(t => t.id === taskId) : null);
+    const next = cur ? !cur[field] : true;
+    const upd = {};
+    upd[field] = next;
+    upd[atField] = next ? new Date().toISOString() : null;
+    const { data, error } = await sb.from('curator_tasks').update(upd).eq('id', taskId).select().single();
+    if (error) { alert('Could not update payment status: ' + error.message); return null; }
+    // Merge (preserving any joined curator_clients / curator_companies already cached)
+    [typeof finTasksCache !== 'undefined' ? finTasksCache : [],
+     typeof cdrawerTasksCache !== 'undefined' ? cdrawerTasksCache : []].forEach(arr => {
+      const i = arr.findIndex(t => t.id === taskId);
+      if (i >= 0) arr[i] = Object.assign({}, arr[i], data);
+    });
+    return data;
+  }
+
+  window.cdrawerToggleTaskPaid = async function (taskId, kind) {
+    const r = await _setTaskPaid(taskId, kind);
+    if (!r) return;
+    renderCdrawerTasks();
+    setTimeout(() => { const el = $('ctaskPrice-' + taskId); if (el) el.style.display = ''; }, 0);
+  };
+
+  window.finTogglePaid = async function (taskId, kind) {
+    const r = await _setTaskPaid(taskId, kind);
+    if (r && typeof renderAdvisorMoney === 'function') renderAdvisorMoney();
   };
 
   // Look for questions asked on ANOTHER client's task with the same title,
@@ -7076,6 +7181,203 @@
     // instead we use the auth-success hook below to compute once and
     // then rely on realtime updates.
   }
+
+  // ════════════════════════════════════════════════════════════════════
+  // ADVISOR OVERVIEW / MONEY (top-level tab — practice-wide finances)
+  //   Work delivered, consulting fees, reimbursements laid out on clients'
+  //   behalf, and what's still owed. RLS scopes curator_tasks to the
+  //   advisor's own clients (super_admin sees all, with an advisor filter).
+  // ════════════════════════════════════════════════════════════════════
+  let finTasksCache = [];
+  let finLoaded = false;
+  const finMoney = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
+
+  async function loadAdvisorMoney(force) {
+    const wrap = $('finTableWrap');
+    if (finLoaded && !force) { renderAdvisorMoney(); return; }
+    if (wrap) wrap.innerHTML = `<div class="placeholder"><h4 class="placeholder-title">Loading…</h4></div>`;
+
+    // Need client→advisor mapping for the super-admin advisor filter.
+    if (isSuperAdmin && clientsCache.length === 0 && typeof loadClients === 'function') {
+      try { await loadClients(); } catch (e) { /* non-fatal */ }
+    }
+
+    const { data, error } = await sb
+      .from('curator_tasks')
+      .select('*, curator_clients(id, full_name, email), curator_companies(id, name, annual_retainer, retainer_accepted_at)')
+      .order('completed_at', { ascending: false, nullsFirst: false });
+
+    if (error) {
+      if (wrap) wrap.innerHTML = `<div class="placeholder"><h4 class="placeholder-title">Could not load.</h4><p>${escapeHtml(error.message)}</p></div>`;
+      return;
+    }
+
+    finTasksCache = data || [];
+    finLoaded = true;
+
+    // Populate advisor filter (super admin only) from clientsCache.
+    const sel = $('finFilterAdvisor');
+    if (sel && isSuperAdmin && clientsCache.length) {
+      const names = {};
+      clientsCache.forEach(c => { if (c.assigned_advisor_id && c.advisor_name) names[c.assigned_advisor_id] = c.advisor_name; });
+      const ids = [...new Set(clientsCache.map(c => c.assigned_advisor_id).filter(Boolean))];
+      sel.style.display = '';
+      sel.innerHTML = `<option value="">All advisors</option>` +
+        ids.map(id => `<option value="${id}">${escapeHtml(names[id] || id)}</option>`).join('');
+    }
+
+    renderAdvisorMoney();
+  }
+
+  window.renderAdvisorMoney = function () {
+    const tiles = $('finTiles');
+    const wrap  = $('finTableWrap');
+    if (!tiles || !wrap) return;
+
+    // Advisor filter (super admin): keep only tasks whose client is assigned to them.
+    let tasks = finTasksCache;
+    const advFilter = (($('finFilterAdvisor') || {}).value) || '';
+    if (advFilter) {
+      const ids = new Set(clientsCache.filter(c => c.assigned_advisor_id === advFilter).map(c => c.id));
+      tasks = tasks.filter(t => ids.has(t.client_id));
+    }
+
+    // Aggregate — practice totals + per-client rollups.
+    let completed = 0, open = 0, feeCharged = 0, feeCollected = 0, reimOut = 0, reimRec = 0;
+    const byClient = new Map();
+    tasks.forEach(t => {
+      const fee = Number(t.service_fee || 0);
+      const reim = Number(t.reimbursement || 0);
+      const feePaid = !!t.fee_paid;
+      const reimPaid = !!t.reimbursement_paid;
+      const isDone = t.status === 'completed';
+      if (isDone) completed++; else open++;
+      feeCharged += fee; if (feePaid) feeCollected += fee;
+      reimOut += reim;   if (reimPaid) reimRec += reim;
+
+      const key = t.client_id || '—';
+      if (!byClient.has(key)) {
+        byClient.set(key, {
+          client: t.curator_clients || null, clientId: t.client_id,
+          companies: new Map(), tasks: [],
+          feeCharged: 0, feeCollected: 0, reimOut: 0, reimRec: 0, completed: 0, total: 0
+        });
+      }
+      const c = byClient.get(key);
+      c.tasks.push(t); c.total++; if (isDone) c.completed++;
+      c.feeCharged += fee; if (feePaid) c.feeCollected += fee;
+      c.reimOut += reim;   if (reimPaid) c.reimRec += reim;
+      if (t.curator_companies) c.companies.set(t.curator_companies.id, t.curator_companies);
+    });
+
+    const feeOutstanding  = feeCharged - feeCollected;
+    const reimOutstanding = reimOut - reimRec;
+    const owed = feeOutstanding + reimOutstanding;
+
+    tiles.innerHTML = `<div class="fin-grid">
+      <div class="fin-card is-work">
+        <p class="fin-label">Work delivered</p>
+        <p class="fin-value">${completed}</p>
+        <p class="fin-sub">${open} open · ${completed + open} task${completed + open === 1 ? '' : 's'} total</p>
+      </div>
+      <div class="fin-card">
+        <p class="fin-label">Consulting fees earned</p>
+        <p class="fin-value">${finMoney(feeCharged)}</p>
+        <p class="fin-sub">${finMoney(feeCollected)} collected · ${finMoney(feeOutstanding)} due</p>
+      </div>
+      <div class="fin-card">
+        <p class="fin-label">Reimbursements paid on behalf</p>
+        <p class="fin-value">${finMoney(reimOut)}</p>
+        <p class="fin-sub">${finMoney(reimRec)} recovered · ${finMoney(reimOutstanding)} to recover</p>
+      </div>
+      <div class="fin-card is-receivable">
+        <p class="fin-label">Owed to you (receivable)</p>
+        <p class="fin-value">${finMoney(owed)}</p>
+        <p class="fin-sub">${finMoney(feeOutstanding)} fees + ${finMoney(reimOutstanding)} reimbursements</p>
+      </div>
+    </div>`;
+
+    const rows = [...byClient.values()].sort((a, b) =>
+      ((b.feeCharged - b.feeCollected) + (b.reimOut - b.reimRec)) -
+      ((a.feeCharged - a.feeCollected) + (a.reimOut - a.reimRec)) ||
+      (b.feeCharged + b.reimOut) - (a.feeCharged + a.reimOut)
+    );
+
+    if (!rows.length) {
+      wrap.innerHTML = `<div class="dl-empty"><strong>Nothing billed yet.</strong>Fees and reimbursements you add on client tasks will roll up here.</div>`;
+      return;
+    }
+
+    const cell = (v) => v > 0 ? finMoney(v) : `<span class="fin-zero">—</span>`;
+    const owedCell = (v) => v > 0 ? `<span class="fin-owed">${finMoney(v)}</span>` : `<span class="fin-zero">—</span>`;
+
+    const clientRow = (c) => {
+      const name = (c.client && c.client.full_name) || c.clientId || 'Unknown client';
+      const coList = [...c.companies.values()];
+      const onRetainer = coList.some(co => co.annual_retainer && co.retainer_accepted_at);
+      const retChip = onRetainer ? `<span class="fin-retainer-chip">Retainer</span>` : '';
+      const cOwed = (c.feeCharged - c.feeCollected) + (c.reimOut - c.reimRec);
+
+      const taskLines = c.tasks
+        .filter(t => Number(t.service_fee || 0) > 0 || Number(t.reimbursement || 0) > 0)
+        .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''))
+        .map(t => {
+          const fee = Number(t.service_fee || 0);
+          const reim = Number(t.reimbursement || 0);
+          const coName = (t.curator_companies && t.curator_companies.name) || '';
+          const statusTag = t.status === 'completed' ? 'Done' : 'Open';
+          const feeBtn = fee > 0
+            ? `<button class="fin-paid-toggle ${t.fee_paid ? 'paid' : 'owed'}" onclick="event.stopPropagation(); finTogglePaid('${t.id}','fee')">Fee ${finMoney(fee)} · ${t.fee_paid ? 'paid ✓' : 'unpaid'}</button>`
+            : '';
+          const reimBtn = reim > 0
+            ? `<button class="fin-paid-toggle ${t.reimbursement_paid ? 'paid' : 'owed'}" onclick="event.stopPropagation(); finTogglePaid('${t.id}','reim')">Reimb ${finMoney(reim)} · ${t.reimbursement_paid ? 'recovered ✓' : 'owed'}</button>`
+            : '';
+          return `<div class="fin-task-line">
+            <div><div class="fin-task-title">${escapeHtml(t.title || 'Task')}</div><div class="fin-task-co">${escapeHtml(coName)}${coName ? ' · ' : ''}${statusTag}</div></div>
+            <div class="fin-task-money">${feeBtn}${reimBtn}</div>
+          </div>`;
+        }).join('');
+
+      return `<tr class="fin-client-row" id="finRow-${c.clientId}" onclick="finToggleClient('${c.clientId}')">
+          <td><span class="fin-caret">▶</span><span class="fin-client-name">${escapeHtml(name)}</span>${retChip}<div class="fin-task-co">${c.completed}/${c.total} done · ${coList.length} ${coList.length === 1 ? 'company' : 'companies'}</div></td>
+          <td class="num">${cell(c.feeCharged)}</td>
+          <td class="num">${cell(c.reimOut)}</td>
+          <td class="num">${cell(c.feeCollected + c.reimRec)}</td>
+          <td class="num">${owedCell(cOwed)}</td>
+        </tr>
+        <tr class="fin-detail" id="finDetail-${c.clientId}" style="display:none;"><td colspan="5"><div class="fin-detail-inner">${taskLines || '<div class="fin-task-co" style="padding:8px 0;">No priced tasks for this client yet.</div>'}</div></td></tr>`;
+    };
+
+    wrap.innerHTML = `<table class="fin-table">
+      <thead><tr>
+        <th>Client</th>
+        <th class="num">Consulting fees</th>
+        <th class="num">Reimbursements</th>
+        <th class="num">Collected</th>
+        <th class="num">Owed to you</th>
+      </tr></thead>
+      <tbody>
+        ${rows.map(clientRow).join('')}
+        <tr class="fin-foot">
+          <td>All clients</td>
+          <td class="num">${cell(feeCharged)}</td>
+          <td class="num">${cell(reimOut)}</td>
+          <td class="num">${cell(feeCollected + reimRec)}</td>
+          <td class="num">${owedCell(owed)}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="fin-sub" style="margin-top:12px;">Tip: click a client to see each priced task, and use the fee / reimbursement buttons to mark what the client has settled. Open a client from the <strong>Clients</strong> tab to edit amounts on individual tasks.</p>`;
+  };
+
+  window.finToggleClient = function (clientId) {
+    const detail = $('finDetail-' + clientId);
+    const row = $('finRow-' + clientId);
+    if (!detail) return;
+    const showing = detail.style.display !== 'none';
+    detail.style.display = showing ? 'none' : '';
+    if (row) row.classList.toggle('open', !showing);
+  };
 
   // ════════════════════════════════════════════════════════════════════
   // ADVISOR PORTFOLIO DEADLINES (top-level tab — all clients at once)
