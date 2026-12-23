@@ -6,11 +6,12 @@
 -- who added it, or a different one). After acceptance the admin converts it to
 -- a portal via the existing Leads → Convert step.
 --
--- Also: drops the no-longer-used _stage argument from curator_advisor_add_lead
--- (walk-ins are just a lead, no startup-stage question).
+-- Idempotent & re-runnable: every function is DROPped before (re)create, so it
+-- works no matter which earlier version exists. Run in the Curator Supabase SQL
+-- editor (rvxpbqlwgutfgffuycmu). Supersedes db/2026-12-21-advisor-add-client.sql.
 --
--- Idempotent. Run in the Curator Supabase SQL editor (rvxpbqlwgutfgffuycmu).
--- Supersedes db/2026-12-21-advisor-add-client.sql.
+-- NOTE: if you still see error 42P13, the editor is running OLD text — select
+-- all (Cmd+A), delete, and paste THIS file fresh before Run.
 -- ============================================================================
 begin;
 
@@ -22,7 +23,14 @@ alter table public.onewindow_curator_leads
   add column if not exists accepted_at         timestamptz,
   add column if not exists accepted_by         uuid;
 
--- 2. Gate helpers -------------------------------------------------------------
+-- 2. Drop every function first (handles return-type / signature changes) ------
+drop function if exists public.curator_advisor_add_lead(text,text,text,text,text,text[],text,text);
+drop function if exists public.curator_advisor_add_lead(text,text,text,text,text[],text,text);
+drop function if exists public.curator_advisor_my_walkins();
+drop function if exists public.curator_pending_walkins();
+drop function if exists public.curator_accept_walkin(uuid,uuid);
+
+-- 3. Gate helpers (boolean return is stable → replace is fine) ----------------
 create or replace function public.curator_is_active_advisor()
 returns boolean language sql security definer set search_path = public as $$
   select exists (
@@ -39,10 +47,8 @@ returns boolean language sql security definer set search_path = public as $$
   );
 $$;
 
--- 3. Add a walk-in (no stage) -------------------------------------------------
-drop function if exists public.curator_advisor_add_lead(text,text,text,text,text,text[],text,text);
-
-create or replace function public.curator_advisor_add_lead(
+-- 4. Add a walk-in (no stage) -------------------------------------------------
+create function public.curator_advisor_add_lead(
   _name           text,
   _email          text,
   _phone          text    default null,
@@ -81,8 +87,8 @@ begin
 end;
 $$;
 
--- 4. Super admin: pending walk-in queue --------------------------------------
-create or replace function public.curator_pending_walkins()
+-- 5. Super admin: pending walk-in queue --------------------------------------
+create function public.curator_pending_walkins()
 returns table (
   id uuid, name text, email text, phone text, business_type text,
   message text, created_at timestamptz, created_by_advisor uuid, created_by_name text
@@ -99,8 +105,8 @@ language sql security definer set search_path = public as $$
   order by l.created_at asc;
 $$;
 
--- 5. Super admin: accept + assign to an advisor ------------------------------
-create or replace function public.curator_accept_walkin(_lead_id uuid, _advisor_id uuid)
+-- 6. Super admin: accept + assign to an advisor ------------------------------
+create function public.curator_accept_walkin(_lead_id uuid, _advisor_id uuid)
 returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -126,12 +132,8 @@ begin
 end;
 $$;
 
--- 6. Advisor: my walk-ins (ones I added OR ones assigned to me) --------------
--- Drop first: the earlier version returned fewer columns, and Postgres can't
--- change a function's OUT columns with CREATE OR REPLACE (error 42P13).
-drop function if exists public.curator_advisor_my_walkins();
-
-create or replace function public.curator_advisor_my_walkins()
+-- 7. Advisor: my walk-ins (ones I added OR ones assigned to me) --------------
+create function public.curator_advisor_my_walkins()
 returns table (
   id uuid, name text, email text, phone text, created_at timestamptz,
   status text, converted_to_client_id uuid, accepted_at timestamptz,
@@ -152,7 +154,7 @@ language sql security definer set search_path = public as $$
   limit 100;
 $$;
 
--- 7. Grants -------------------------------------------------------------------
+-- 8. Grants -------------------------------------------------------------------
 grant execute on function public.curator_is_active_advisor()                       to authenticated;
 grant execute on function public.curator_is_super_admin()                          to authenticated;
 grant execute on function public.curator_advisor_add_lead(text,text,text,text,text[],text,text) to authenticated;
