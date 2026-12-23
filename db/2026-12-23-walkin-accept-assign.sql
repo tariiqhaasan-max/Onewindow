@@ -127,6 +127,10 @@ end;
 $$;
 
 -- 6. Advisor: my walk-ins (ones I added OR ones assigned to me) --------------
+-- Drop first: the earlier version returned fewer columns, and Postgres can't
+-- change a function's OUT columns with CREATE OR REPLACE (error 42P13).
+drop function if exists public.curator_advisor_my_walkins();
+
 create or replace function public.curator_advisor_my_walkins()
 returns table (
   id uuid, name text, email text, phone text, created_at timestamptz,
