@@ -907,6 +907,12 @@
   .fin-paid-toggle.owed { background: #fdecea; border-color: #f3c9c2; color: var(--rose); }
   .fin-foot td { font-weight: 700; color: var(--navy); border-top: 2px solid var(--line); background: var(--cream); }
   .ctp-paidrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .wi-card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 6px 16px 10px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(31,34,39,.04), 0 10px 24px -18px rgba(31,34,39,.18); }
+  .wi-head { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-soft); font-weight: 700; padding: 10px 0 4px; display: flex; align-items: center; gap: 8px; }
+  .wi-head span { background: var(--navy); color: #fff; border-radius: 20px; font-size: 10px; padding: 1px 7px; letter-spacing: .5px; }
+  .wi-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); }
+  .wi-name { font-weight: 600; color: var(--navy); font-size: 13.5px; }
+  .wi-meta { font-size: 11.5px; color: var(--ink-faint); margin-top: 1px; }
 
   /* Forms */
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
@@ -2437,6 +2443,13 @@
           <p class="pane-sub">Everyone with an active portal account. Click a row to see their profile and current state.</p>
         </div>
 
+        <div style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center;">
+          <button class="btn-primary" onclick="openAddClient()">＋ Add client</button>
+          <span class="pane-sub" style="margin:0; font-size:12px;">Walk-in? Capture them here and they drop into the leads pipeline for a portal.</span>
+        </div>
+
+        <div id="advisorWalkins"></div>
+
         <div class="filter-bar" id="clientFilters">
           <button class="filter-pill active" data-filter="all">All</button>
           <button class="filter-pill" data-filter="prospect">Prospect</button>
@@ -2658,6 +2671,56 @@
   </div>
 </div>
 
+<div class="newtype-overlay" id="addClientOverlay" onclick="closeAddClient(event)">
+  <div class="newtype-modal" onclick="event.stopPropagation()">
+    <h3 class="newtype-title">Add a client</h3>
+    <p class="newtype-sub">For a walk-in or referral. This creates a lead tagged to you and drops it into the pipeline — the admin then sends the portal invite from the Leads tab.</p>
+    <div class="newtype-grid">
+      <div>
+        <label class="field-label">Full name</label>
+        <input class="field-input" id="acName" type="text" placeholder="e.g. Ayesha Khan">
+      </div>
+      <div>
+        <label class="field-label">Email <span style="color:var(--rose);">*</span></label>
+        <input class="field-input" id="acEmail" type="email" placeholder="name@example.com">
+      </div>
+      <div>
+        <label class="field-label">Phone</label>
+        <input class="field-input" id="acPhone" type="tel" placeholder="+92 …">
+      </div>
+      <div>
+        <label class="field-label">Business / entity</label>
+        <input class="field-input" id="acBusiness" type="text" placeholder="e.g. Khan Textiles (Pvt)">
+      </div>
+    </div>
+    <label class="field-label">Needs help with</label>
+    <div id="acServices" style="display:flex; flex-wrap:wrap; gap:8px 14px; margin:2px 0 6px;"></div>
+    <div class="newtype-grid">
+      <div>
+        <label class="field-label">Stage (optional)</label>
+        <select class="field-input" id="acStage">
+          <option value="">— Not specified —</option>
+          <option value="idea">Idea</option>
+          <option value="mvp">MVP</option>
+          <option value="pre_revenue">Pre-revenue</option>
+          <option value="post_revenue">Earning revenue</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Other service (if ticked)</label>
+        <input class="field-input" id="acServicesOther" type="text" placeholder="Describe…">
+      </div>
+    </div>
+    <label class="field-label">Note (optional)</label>
+    <textarea class="field-textarea" id="acMessage" placeholder="What they walked in for, who referred them, anything to remember…"></textarea>
+    <div class="newtype-actions">
+      <button class="btn-ghost" onclick="closeAddClient()">Cancel</button>
+      <button class="btn-primary" id="acSaveBtn" onclick="submitAddClient()">Add to pipeline</button>
+    </div>
+    <span class="form-msg" id="acMsg"></span>
+  </div>
+</div>
+
 <aside class="drawer" id="clientDrawer">
   <div class="drawer-head">
     <button class="drawer-close" onclick="closeClientDrawer()" title="Back to clients" style="width:auto;padding:0 14px;border-radius:18px;">← Clients</button>
@@ -2787,6 +2850,7 @@
       if (name === 'advisor-money') loadAdvisorMoney();
       if (name === 'leads' && isSuperAdmin && leadsCache.length === 0) loadLeads();
       if (name === 'clients' && clientsCache.length === 0) loadClients();
+      if (name === 'clients' && typeof loadAdvisorWalkins === 'function') loadAdvisorWalkins();
       if (name === 'advisors' && isSuperAdmin) loadAdvisors();
       if (name === 'advisor-deadlines') loadAdvisorDeadlines();
     } else {
@@ -7270,6 +7334,98 @@
   let finPickerClients = [];   // firm-wide client list for the quick-entry picker
   let finLoaded = false;
   const finMoney = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
+
+  // ─── Add client (walk-in → lead) ───
+  // Advisors capture a walk-in/referral. Creates a lead in the normal pipeline
+  // (tagged to this advisor via curator_advisor_add_lead); the super-admin then
+  // sends the portal invite from the Leads tab. Advisor can track status below.
+  window.openAddClient = function () {
+    const ov = $('addClientOverlay');
+    if (!ov) return;
+    // Build service checkboxes from the shared label map (codes match the
+    // onewindow_curator_leads CHECK constraint + the public OneWindow form).
+    const box = $('acServices');
+    if (box && !box.dataset.built) {
+      box.innerHTML = Object.keys(LEAD_SERVICE_LABELS).map(code =>
+        `<label style="display:flex; align-items:center; gap:6px; font-size:13px; color:var(--ink); cursor:pointer;">
+           <input type="checkbox" class="ac-svc" value="${code}" style="width:auto; margin:0;"> ${escapeHtml(LEAD_SERVICE_LABELS[code])}
+         </label>`).join('');
+      box.dataset.built = '1';
+    }
+    ['acName','acEmail','acPhone','acBusiness','acServicesOther','acMessage'].forEach(id => { if ($(id)) $(id).value = ''; });
+    if ($('acStage')) $('acStage').value = '';
+    document.querySelectorAll('#acServices .ac-svc').forEach(c => { c.checked = false; });
+    const msg = $('acMsg'); if (msg) { msg.textContent = ''; msg.className = 'form-msg'; }
+    ov.classList.add('visible');
+  };
+
+  window.closeAddClient = function (e) {
+    if (e && e.target && e.target.id !== 'addClientOverlay') return;
+    const ov = $('addClientOverlay');
+    if (ov) ov.classList.remove('visible');
+  };
+
+  window.submitAddClient = async function () {
+    const btn = $('acSaveBtn');
+    const msg = $('acMsg');
+    const email = ($('acEmail').value || '').trim();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      if (msg) { msg.textContent = 'A valid email is required so the portal invite can be sent later.'; msg.className = 'form-msg error'; }
+      return;
+    }
+    const services = [...document.querySelectorAll('#acServices .ac-svc:checked')].map(c => c.value);
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
+    if (msg) { msg.textContent = ''; msg.className = 'form-msg'; }
+
+    const { error } = await sb.rpc('curator_advisor_add_lead', {
+      _name:           ($('acName').value || '').trim(),
+      _email:          email,
+      _phone:          ($('acPhone').value || '').trim(),
+      _business_type:  ($('acBusiness').value || '').trim(),
+      _stage:          $('acStage').value || null,
+      _services:       services.length ? services : null,
+      _services_other: ($('acServicesOther').value || '').trim(),
+      _message:        ($('acMessage').value || '').trim()
+    });
+
+    if (btn) { btn.disabled = false; btn.textContent = 'Add to pipeline'; }
+    if (error) {
+      if (msg) {
+        msg.textContent = /does not exist/i.test(error.message)
+          ? 'Setup needed: run db/2026-12-21-advisor-add-client.sql in Supabase.'
+          : (error.message || 'Could not add client.');
+        msg.className = 'form-msg error';
+      }
+      return;
+    }
+    if (msg) { msg.textContent = 'Added to the pipeline. The admin can now create their portal.'; msg.className = 'form-msg success'; }
+    loadAdvisorWalkins();
+    setTimeout(() => closeAddClient(), 1300);
+  };
+
+  // The advisor's own walk-ins, with portal status, shown atop the Clients tab.
+  window.loadAdvisorWalkins = async function () {
+    const wrap = $('advisorWalkins');
+    if (!wrap) return;
+    const { data, error } = await sb.rpc('curator_advisor_my_walkins');
+    if (error || !data || !data.length) { wrap.innerHTML = ''; return; }
+    const rows = data.map(l => {
+      const live = !!l.converted_to_client_id;
+      const chip = live
+        ? '<span class="fin-retainer-chip">Portal created</span>'
+        : '<span class="fin-retainer-chip" style="color:#8a6d1f; background:#fbf3df; border-color:#ecd9a8;">Awaiting portal</span>';
+      return `<div class="wi-row">
+        <div><div class="wi-name">${escapeHtml(l.name || l.email || 'Walk-in')}</div>
+          <div class="wi-meta">${escapeHtml(l.email || '')}${l.phone ? ' · ' + escapeHtml(l.phone) : ''} · added ${fmtDate(l.created_at)}</div></div>
+        ${chip}
+      </div>`;
+    }).join('');
+    wrap.innerHTML = `<div class="wi-card">
+      <div class="wi-head">Walk-ins you've added <span>${data.length}</span></div>
+      ${rows}
+    </div>`;
+  };
 
   // ─── Quick entry: ad-hoc consulting fee / reimbursement + receipt ───
   // Creates a completed curator_tasks row (so it rolls up in the Overview and
