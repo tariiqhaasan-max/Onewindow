@@ -7817,11 +7817,35 @@
       if (t.curator_companies) c.companies.set(t.curator_companies.id, t.curator_companies);
     });
 
+    // Real-client totals (used by the "By client" table + its footer).
     const feeOutstanding  = feeCharged - feeCollected;
     const reimOutstanding = reimOut - reimRec;
     const owed = feeOutstanding + reimOutstanding;
-    const totalBilled    = feeCharged + reimOut;
-    const totalCollected = feeCollected + reimRec;
+
+    // Temporary (one-off) clients — summed in to the practice TILES only (they
+    // have their own section). They have a creator, not an assignee: include
+    // all when no filter / the selected advisor's own / none under "Unassigned".
+    let tFeeCharged = 0, tFeeCollected = 0, tReimOut = 0, tReimRec = 0;
+    (finTempCache || []).forEach(r => {
+      if (!r.entry_id) return;
+      if (advFilter === '__none') return;
+      if (advFilter && r.created_by_advisor !== advFilter) return;
+      const fee = Number(r.service_fee || 0), reim = Number(r.reimbursement || 0);
+      tFeeCharged += fee; if (r.fee_paid) tFeeCollected += fee;
+      tReimOut += reim;   if (r.reimbursement_paid) tReimRec += reim;
+    });
+    const tempTotal = tFeeCharged + tReimOut;
+
+    // Combined (real + temp) — what the tiles show.
+    const cFeeCharged  = feeCharged + tFeeCharged;
+    const cFeeCollected= feeCollected + tFeeCollected;
+    const cReimOut     = reimOut + tReimOut;
+    const cReimRec     = reimRec + tReimRec;
+    const cFeeOutstanding  = cFeeCharged - cFeeCollected;
+    const cReimOutstanding = cReimOut - cReimRec;
+    const cOwed          = cFeeOutstanding + cReimOutstanding;
+    const totalBilled    = cFeeCharged + cReimOut;
+    const totalCollected = cFeeCollected + cReimRec;
 
     const pct = (a, b) => b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0;
     const meter = (p, cap) => `<div class="fin-meter"><span style="width:${p}%"></span></div><div class="fin-meter-cap">${cap}</div>`;
@@ -7841,20 +7865,20 @@
       </div>
       <div class="fin-card">
         <div class="fin-card-head"><span class="fin-ico">${ICO.fee}</span><p class="fin-label">Consulting fees earned</p></div>
-        <p class="fin-value">${finMoney(feeCharged)}</p>
-        <p class="fin-sub">${finMoney(feeCollected)} collected · ${finMoney(feeOutstanding)} due</p>
-        ${meter(pct(feeCollected, feeCharged), `${pct(feeCollected, feeCharged)}% collected`)}
+        <p class="fin-value">${finMoney(cFeeCharged)}</p>
+        <p class="fin-sub">${finMoney(cFeeCollected)} collected · ${finMoney(cFeeOutstanding)} due</p>
+        ${meter(pct(cFeeCollected, cFeeCharged), `${pct(cFeeCollected, cFeeCharged)}% collected`)}
       </div>
       <div class="fin-card is-reimb">
         <div class="fin-card-head"><span class="fin-ico">${ICO.reimb}</span><p class="fin-label">Reimbursements paid on behalf</p></div>
-        <p class="fin-value">${finMoney(reimOut)}</p>
-        <p class="fin-sub">${finMoney(reimRec)} recovered · ${finMoney(reimOutstanding)} to recover</p>
-        ${meter(pct(reimRec, reimOut), `${pct(reimRec, reimOut)}% recovered`)}
+        <p class="fin-value">${finMoney(cReimOut)}</p>
+        <p class="fin-sub">${finMoney(cReimRec)} recovered · ${finMoney(cReimOutstanding)} to recover</p>
+        ${meter(pct(cReimRec, cReimOut), `${pct(cReimRec, cReimOut)}% recovered`)}
       </div>
       <div class="fin-card is-receivable">
         <div class="fin-card-head"><span class="fin-ico">${ICO.recv}</span><p class="fin-label">Owed to you (receivable)</p></div>
-        <p class="fin-value">${finMoney(owed)}</p>
-        <p class="fin-sub">${finMoney(feeOutstanding)} fees + ${finMoney(reimOutstanding)} reimbursements</p>
+        <p class="fin-value">${finMoney(cOwed)}</p>
+        <p class="fin-sub">${finMoney(cFeeOutstanding)} fees + ${finMoney(cReimOutstanding)} reimbursements${tempTotal > 0 ? ' · incl. one-off' : ''}</p>
         ${meter(pct(totalCollected, totalBilled), `${pct(totalCollected, totalBilled)}% of billings settled`)}
       </div>
     </div>`;
@@ -7930,7 +7954,7 @@
         </tr>
       </tbody>
     </table>
-    <p class="fin-sub" style="margin-top:12px;">Tip: click a client to see each priced task, and use the fee / reimbursement buttons to mark what the client has settled. Open a client from the <strong>Clients</strong> tab to edit amounts on individual tasks.</p>`;
+    <p class="fin-sub" style="margin-top:12px;">Tip: click a client to see each priced task, and use the fee / reimbursement buttons to mark what the client has settled. Open a client from the <strong>Clients</strong> tab to edit amounts on individual tasks.${tempTotal > 0 ? ' Temporary (one-off) clients are listed separately below and are included in the tiles above.' : ''}</p>`;
   };
 
   window.finToggleClient = function (clientId) {
