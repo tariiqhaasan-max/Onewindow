@@ -2421,6 +2421,8 @@
           <p class="pane-sub">Everyone who's expressed interest via the OneWindow form. Talk it through, then convert to a client when you're ready to start — or delete if it's not going anywhere.</p>
         </div>
 
+        <div id="pendingWalkins"></div>
+
         <div class="filter-bar" id="leadFilters">
           <button class="filter-pill active" data-leadfilter="all">All</button>
           <button class="filter-pill" data-leadfilter="new">New</button>
@@ -2695,22 +2697,8 @@
     </div>
     <label class="field-label">Needs help with</label>
     <div id="acServices" style="display:flex; flex-wrap:wrap; gap:8px 14px; margin:2px 0 6px;"></div>
-    <div class="newtype-grid">
-      <div>
-        <label class="field-label">Stage (optional)</label>
-        <select class="field-input" id="acStage">
-          <option value="">— Not specified —</option>
-          <option value="idea">Idea</option>
-          <option value="mvp">MVP</option>
-          <option value="pre_revenue">Pre-revenue</option>
-          <option value="post_revenue">Earning revenue</option>
-        </select>
-      </div>
-      <div>
-        <label class="field-label">Other service (if ticked)</label>
-        <input class="field-input" id="acServicesOther" type="text" placeholder="Describe…">
-      </div>
-    </div>
+    <label class="field-label">Other service (if ticked)</label>
+    <input class="field-input" id="acServicesOther" type="text" placeholder="Describe…">
     <label class="field-label">Note (optional)</label>
     <textarea class="field-textarea" id="acMessage" placeholder="What they walked in for, who referred them, anything to remember…"></textarea>
     <div class="newtype-actions">
@@ -2849,6 +2837,7 @@
     if (isAdvisorMode) {
       if (name === 'advisor-money') loadAdvisorMoney();
       if (name === 'leads' && isSuperAdmin && leadsCache.length === 0) loadLeads();
+      if (name === 'leads' && isSuperAdmin && typeof loadPendingWalkins === 'function') loadPendingWalkins();
       if (name === 'clients' && clientsCache.length === 0) loadClients();
       if (name === 'clients' && typeof loadAdvisorWalkins === 'function') loadAdvisorWalkins();
       if (name === 'advisors' && isSuperAdmin) loadAdvisors();
@@ -7353,7 +7342,6 @@
       box.dataset.built = '1';
     }
     ['acName','acEmail','acPhone','acBusiness','acServicesOther','acMessage'].forEach(id => { if ($(id)) $(id).value = ''; });
-    if ($('acStage')) $('acStage').value = '';
     document.querySelectorAll('#acServices .ac-svc').forEach(c => { c.checked = false; });
     const msg = $('acMsg'); if (msg) { msg.textContent = ''; msg.className = 'form-msg'; }
     ov.classList.add('visible');
@@ -7383,7 +7371,6 @@
       _email:          email,
       _phone:          ($('acPhone').value || '').trim(),
       _business_type:  ($('acBusiness').value || '').trim(),
-      _stage:          $('acStage').value || null,
       _services:       services.length ? services : null,
       _services_other: ($('acServicesOther').value || '').trim(),
       _message:        ($('acMessage').value || '').trim()
@@ -7399,32 +7386,82 @@
       }
       return;
     }
-    if (msg) { msg.textContent = 'Added to the pipeline. The admin can now create their portal.'; msg.className = 'form-msg success'; }
+    if (msg) { msg.textContent = 'Sent for admin acceptance. It\'ll show below once it\'s accepted and assigned.'; msg.className = 'form-msg success'; }
     loadAdvisorWalkins();
-    setTimeout(() => closeAddClient(), 1300);
+    setTimeout(() => closeAddClient(), 1500);
   };
 
-  // The advisor's own walk-ins, with portal status, shown atop the Clients tab.
+  // Walk-ins the advisor added OR had assigned to them, with live status.
   window.loadAdvisorWalkins = async function () {
     const wrap = $('advisorWalkins');
     if (!wrap) return;
     const { data, error } = await sb.rpc('curator_advisor_my_walkins');
     if (error || !data || !data.length) { wrap.innerHTML = ''; return; }
+    const amber = 'color:#8a6d1f; background:#fbf3df; border-color:#ecd9a8;';
     const rows = data.map(l => {
-      const live = !!l.converted_to_client_id;
-      const chip = live
-        ? '<span class="fin-retainer-chip">Portal created</span>'
-        : '<span class="fin-retainer-chip" style="color:#8a6d1f; background:#fbf3df; border-color:#ecd9a8;">Awaiting portal</span>';
+      let chip, note;
+      if (l.converted_to_client_id) {
+        chip = '<span class="fin-retainer-chip">Portal created</span>';
+      } else if (l.accepted_at) {
+        const who = l.assigned_to_me ? 'you' : escapeHtml(l.assigned_advisor_name || 'an advisor');
+        chip = `<span class="fin-retainer-chip">Accepted · assigned to ${who}</span>`;
+      } else {
+        chip = `<span class="fin-retainer-chip" style="${amber}">Awaiting acceptance</span>`;
+      }
+      if (l.created_by_me && l.assigned_to_me) note = 'Added by you';
+      else if (l.created_by_me) note = 'Added by you';
+      else if (l.assigned_to_me) note = 'Assigned to you';
       return `<div class="wi-row">
         <div><div class="wi-name">${escapeHtml(l.name || l.email || 'Walk-in')}</div>
-          <div class="wi-meta">${escapeHtml(l.email || '')}${l.phone ? ' · ' + escapeHtml(l.phone) : ''} · added ${fmtDate(l.created_at)}</div></div>
+          <div class="wi-meta">${escapeHtml(l.email || '')}${l.phone ? ' · ' + escapeHtml(l.phone) : ''} · added ${fmtDate(l.created_at)}${note ? ' · ' + note : ''}</div></div>
         ${chip}
       </div>`;
     }).join('');
     wrap.innerHTML = `<div class="wi-card">
-      <div class="wi-head">Walk-ins you've added <span>${data.length}</span></div>
+      <div class="wi-head">Your walk-ins <span>${data.length}</span></div>
       ${rows}
     </div>`;
+  };
+
+  // ─── Super admin: accept a walk-in and assign it to an advisor ───
+  window.loadPendingWalkins = async function () {
+    const wrap = $('pendingWalkins');
+    if (!wrap || !isSuperAdmin) return;
+    if (advisorsCache.length === 0 && typeof loadAdvisors === 'function') { try { await loadAdvisors(); } catch (e) {} }
+    const { data, error } = await sb.rpc('curator_pending_walkins');
+    if (error || !data || !data.length) { wrap.innerHTML = ''; return; }
+    const advOptions = advisorsCache
+      .filter(a => a.is_active !== false)
+      .map(a => `<option value="${a.user_id}">${escapeHtml(a.full_name || a.user_id)}</option>`).join('');
+    const rows = data.map(l => `<div class="wi-row">
+        <div><div class="wi-name">${escapeHtml(l.name || l.email || 'Walk-in')}</div>
+          <div class="wi-meta">${escapeHtml(l.email || '')}${l.phone ? ' · ' + escapeHtml(l.phone) : ''}${l.business_type ? ' · ' + escapeHtml(l.business_type) : ''} · added by ${escapeHtml(l.created_by_name || 'an advisor')} ${fmtDate(l.created_at)}</div>
+          ${l.message ? `<div class="wi-meta" style="margin-top:3px; font-style:italic;">“${escapeHtml(l.message)}”</div>` : ''}</div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <select class="advisor-select" id="pw-adv-${l.id}"><option value="">Assign to…</option>${advOptions}</select>
+          <button class="btn-gold" style="padding:6px 14px;" onclick="acceptWalkin('${l.id}')">Accept</button>
+        </div>
+      </div>`).join('');
+    wrap.innerHTML = `<div class="wi-card" style="border-color:#ecd9a8;">
+      <div class="wi-head" style="color:#8a6d1f;">Walk-ins awaiting your acceptance <span style="background:#c9a87c;">${data.length}</span></div>
+      ${rows}
+    </div>`;
+  };
+
+  window.acceptWalkin = async function (leadId) {
+    const sel = $('pw-adv-' + leadId);
+    const advisorId = sel ? sel.value : '';
+    if (!advisorId) { alert('Pick an advisor to assign this walk-in to.'); return; }
+    const btn = sel && sel.nextElementSibling;
+    if (btn) { btn.disabled = true; btn.textContent = 'Accepting…'; }
+    const { error } = await sb.rpc('curator_accept_walkin', { _lead_id: leadId, _advisor_id: advisorId });
+    if (error) {
+      if (btn) { btn.disabled = false; btn.textContent = 'Accept'; }
+      alert('Could not accept: ' + error.message);
+      return;
+    }
+    await loadPendingWalkins();
+    if (typeof loadLeads === 'function') loadLeads();
   };
 
   // ─── Quick entry: ad-hoc consulting fee / reimbursement + receipt ───
