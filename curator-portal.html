@@ -2412,6 +2412,7 @@
         <div id="finTableWrap" style="margin-top:8px;">
           <div class="placeholder"><h4 class="placeholder-title">Loading…</h4></div>
         </div>
+        <div id="finTempWrap" style="margin-top:26px;"></div>
       </section>
 
       <section class="tab-pane" id="tab-leads" data-role="advisor">
@@ -2628,11 +2629,27 @@
     <div class="newtype-grid">
       <div>
         <label class="field-label">Client</label>
-        <select class="field-input" id="qeClient" onchange="qeLoadCompanies()"></select>
+        <div style="display:flex; gap:6px;">
+          <select class="field-input" id="qeClient" onchange="qeLoadCompanies()" style="flex:1; min-width:0;"></select>
+          <button type="button" class="btn-ghost" title="Add a one-off / temporary client" onclick="qeToggleTempForm()" style="padding:0 13px; font-size:16px; line-height:1;">＋</button>
+        </div>
       </div>
       <div>
         <label class="field-label">Company (optional)</label>
         <select class="field-input" id="qeCompany"><option value="">— No specific company —</option></select>
+      </div>
+    </div>
+    <div id="qeTempForm" style="display:none; border:1px dashed var(--line); border-radius:10px; padding:12px 14px; margin:2px 0 4px; background:var(--cream);">
+      <p class="newtype-sub" style="margin:0 0 9px;">One-off / temporary client — no portal. Log what you paid for them now; convert them to a full client later.</p>
+      <div class="newtype-grid">
+        <div><label class="field-label">Name</label><input class="field-input" id="qeTempName" type="text" placeholder="e.g. Bilal Traders"></div>
+        <div><label class="field-label">Email</label><input class="field-input" id="qeTempEmail" type="email" placeholder="name@example.com"></div>
+        <div><label class="field-label">Phone</label><input class="field-input" id="qeTempPhone" type="tel" placeholder="+92 …"></div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; margin-top:10px; flex-wrap:wrap;">
+        <button type="button" class="btn-primary" id="qeTempAddBtn" onclick="qeAddTempClient()">Add temporary client</button>
+        <button type="button" class="btn-ghost" onclick="qeToggleTempForm()">Cancel</button>
+        <span class="form-msg" id="qeTempMsg"></span>
       </div>
     </div>
     <label class="field-label">What was this for?</label>
@@ -7321,6 +7338,7 @@
   // ════════════════════════════════════════════════════════════════════
   let finTasksCache = [];
   let finPickerClients = [];   // firm-wide client list for the quick-entry picker
+  let finTempCache = [];       // temporary (one-off) clients + their entries
   let finLoaded = false;
   const finMoney = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
 
@@ -7481,7 +7499,6 @@
       return;
     }
     finPickerClients = picker || [];
-    if (!finPickerClients.length) { alert('No clients in the portal yet — add a client first, then you can log fees and reimbursements against them.'); return; }
     // Group by advisor so you can see whose client each one is.
     const groups = new Map();
     finPickerClients.forEach(c => {
@@ -7489,10 +7506,23 @@
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(c);
     });
-    sel.innerHTML = [...groups.entries()].map(([adv, list]) =>
+    let html = `<option value="">— Select a client —</option>` + [...groups.entries()].map(([adv, list]) =>
       `<optgroup label="${escapeHtml(adv)}">` +
       list.map(c => `<option value="${c.id}">${escapeHtml(c.full_name || c.email || 'Client')}</option>`).join('') +
       `</optgroup>`).join('');
+    // Temporary (one-off) clients — not yet converted — as their own group.
+    try {
+      const { data: temp } = await sb.rpc('curator_temp_finances');
+      const seen = new Set();
+      const tempOpts = (temp || []).filter(r => !r.converted_lead_id && !seen.has(r.temp_client_id) && seen.add(r.temp_client_id))
+        .map(r => `<option value="temp:${r.temp_client_id}">${escapeHtml(r.name || r.email || 'Temporary client')}</option>`).join('');
+      if (tempOpts) html += `<optgroup label="Temporary (one-off)">${tempOpts}</optgroup>`;
+    } catch (_) {}
+    sel.innerHTML = html;
+    // Reset temp-add form
+    if ($('qeTempForm')) $('qeTempForm').style.display = 'none';
+    ['qeTempName','qeTempEmail','qeTempPhone'].forEach(id => { if ($(id)) $(id).value = ''; });
+    if ($('qeTempMsg')) { $('qeTempMsg').textContent = ''; $('qeTempMsg').className = 'form-msg'; }
     // Reset fields
     $('qeTitle').value = '';
     $('qeFee').value = '';
@@ -7510,6 +7540,13 @@
     const clientId = $('qeClient') && $('qeClient').value;
     const sel = $('qeCompany');
     if (!sel) return;
+    // Temporary clients have no companies.
+    if (clientId && clientId.indexOf('temp:') === 0) {
+      sel.innerHTML = '<option value="">— Not applicable —</option>';
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
     sel.innerHTML = '<option value="">— No specific company —</option>';
     if (!clientId) return;
     // Firm-wide: companies for any client (RLS-safe security-definer RPC).
@@ -7517,6 +7554,49 @@
     (data || []).forEach(co => {
       sel.innerHTML += `<option value="${co.id}">${escapeHtml(co.name)}</option>`;
     });
+  };
+
+  // Show/hide the inline "add a temporary client" form inside the fee modal.
+  window.qeToggleTempForm = function () {
+    const f = $('qeTempForm');
+    if (!f) return;
+    const show = f.style.display === 'none' || !f.style.display;
+    f.style.display = show ? 'block' : 'none';
+    if (show && $('qeTempName')) $('qeTempName').focus();
+    if (!show) { ['qeTempName','qeTempEmail','qeTempPhone'].forEach(id => { if ($(id)) $(id).value = ''; }); if ($('qeTempMsg')) $('qeTempMsg').textContent = ''; }
+  };
+
+  window.qeAddTempClient = async function () {
+    const name = ($('qeTempName').value || '').trim();
+    const email = ($('qeTempEmail').value || '').trim();
+    const phone = ($('qeTempPhone').value || '').trim();
+    const msg = $('qeTempMsg');
+    const btn = $('qeTempAddBtn');
+    if (!name && !email) { if (msg) { msg.textContent = 'Give at least a name or an email.'; msg.className = 'form-msg error'; } return; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
+    if (msg) { msg.textContent = ''; msg.className = 'form-msg'; }
+    const { data: tempId, error } = await sb.rpc('curator_add_temp_client', { _name: name, _email: email, _phone: phone });
+    if (btn) { btn.disabled = false; btn.textContent = 'Add temporary client'; }
+    if (error) {
+      if (msg) {
+        msg.textContent = /does not exist/i.test(error.message)
+          ? 'Setup needed: run db/2026-12-23-temp-clients.sql in Supabase.'
+          : (error.message || 'Could not add.');
+        msg.className = 'form-msg error';
+      }
+      return;
+    }
+    // Add to the dropdown (into a Temporary optgroup) and select it.
+    const sel = $('qeClient');
+    let grp = [...sel.querySelectorAll('optgroup')].find(g => g.label === 'Temporary (one-off)');
+    if (!grp) { grp = document.createElement('optgroup'); grp.label = 'Temporary (one-off)'; sel.appendChild(grp); }
+    const opt = document.createElement('option');
+    opt.value = 'temp:' + tempId;
+    opt.textContent = name || email || 'Temporary client';
+    grp.appendChild(opt);
+    sel.value = 'temp:' + tempId;
+    qeToggleTempForm();
+    await qeLoadCompanies();
   };
 
   window.closeQuickEntry = function (e) {
@@ -7546,6 +7626,39 @@
     msg.textContent = 'Saving…';
     const nowISO = new Date().toISOString();
     const completedISO = dateStr ? new Date(dateStr + 'T12:00:00').toISOString() : nowISO;
+
+    // ── Temporary (one-off) client branch — stored separately, no portal/task. ──
+    if (clientId.indexOf('temp:') === 0) {
+      const tempId = clientId.slice(5);
+      let receiptPath = null;
+      if (file) {
+        try {
+          if (file.size > 20 * 1024 * 1024) throw new Error('Receipt is too big (max 20 MB).');
+          msg.textContent = 'Uploading receipt…';
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const path = `temp/${tempId}/receipts/${Date.now()}_${safeName}`;
+          const { error: stErr } = await sb.storage.from('curator-files').upload(path, file, { upsert: false, contentType: file.type });
+          if (stErr) throw stErr;
+          receiptPath = path;
+        } catch (e) {
+          btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)';
+          msg.textContent = 'Receipt upload failed: ' + (e.message || e) + '. Remove it or try a smaller file.';
+          return;
+        }
+      }
+      msg.style.color = ''; msg.textContent = 'Saving…';
+      const { error: tErr } = await sb.rpc('curator_log_temp_entry', {
+        _temp_client_id: tempId, _title: title,
+        _service_fee: fee > 0 ? fee : null, _reimbursement: reim > 0 ? reim : null,
+        _fee_paid: feePaid, _reimbursement_paid: reimPaid,
+        _completed_at: completedISO, _receipt_path: receiptPath
+      });
+      if (tErr) { btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'Could not save: ' + tErr.message; return; }
+      try { if (typeof loadAdvisorMoney === 'function') await loadAdvisorMoney(true); } catch (_) {}
+      btn.disabled = false;
+      closeQuickEntry();
+      return;
+    }
 
     // 1) The entry itself — a completed task so it rolls up and the client sees it.
     //    Firm-wide: via security-definer RPC so it works for ANY client, not
@@ -7606,7 +7719,7 @@
 
   async function loadAdvisorMoney(force) {
     const wrap = $('finTableWrap');
-    if (finLoaded && !force) { renderAdvisorMoney(); return; }
+    if (finLoaded && !force) { renderAdvisorMoney(); renderTempClients(); return; }
     if (wrap) wrap.innerHTML = `<div class="placeholder"><h4 class="placeholder-title">Loading…</h4></div>`;
 
     // Firm-wide: every active advisor sees every client's finances. RLS would
@@ -7652,7 +7765,14 @@
       }
     }
 
+    // Temporary (one-off) clients — separate feed, best-effort.
+    try {
+      const { data: temp } = await sb.rpc('curator_temp_finances');
+      finTempCache = temp || [];
+    } catch (_) { finTempCache = []; }
+
     renderAdvisorMoney();
+    renderTempClients();
   }
 
   window.renderAdvisorMoney = function () {
@@ -7820,6 +7940,91 @@
     const showing = detail.style.display !== 'none';
     detail.style.display = showing ? 'none' : '';
     if (row) row.classList.toggle('open', !showing);
+  };
+
+  // ─── Temporary (one-off) clients section on the Overview ───
+  window.renderTempClients = function () {
+    const wrap = $('finTempWrap');
+    if (!wrap) return;
+    // Group flat rows (one per entry) into { info, entries[] }.
+    const byTc = new Map();
+    (finTempCache || []).forEach(r => {
+      if (!byTc.has(r.temp_client_id)) {
+        byTc.set(r.temp_client_id, {
+          id: r.temp_client_id, name: r.name, email: r.email, phone: r.phone,
+          createdByName: r.created_by_name, convertedLeadId: r.converted_lead_id,
+          entries: [], feeCharged: 0, feeCollected: 0, reimOut: 0, reimRec: 0
+        });
+      }
+      const tc = byTc.get(r.temp_client_id);
+      if (r.entry_id) {
+        const fee = Number(r.service_fee || 0), reim = Number(r.reimbursement || 0);
+        tc.entries.push(r);
+        tc.feeCharged += fee; if (r.fee_paid) tc.feeCollected += fee;
+        tc.reimOut += reim;   if (r.reimbursement_paid) tc.reimRec += reim;
+      }
+    });
+    const list = [...byTc.values()];
+    if (!list.length) { wrap.innerHTML = ''; return; }
+
+    const cell = (v) => v > 0 ? finMoney(v) : '<span class="fin-zero">—</span>';
+    const card = (tc) => {
+      const owed = (tc.feeCharged - tc.feeCollected) + (tc.reimOut - tc.reimRec);
+      const entryLines = tc.entries
+        .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''))
+        .map(e => {
+          const fee = Number(e.service_fee || 0), reim = Number(e.reimbursement || 0);
+          const feeBtn = fee > 0 ? `<button class="fin-paid-toggle ${e.fee_paid ? 'paid' : 'owed'}" onclick="tempTogglePaid('${e.entry_id}','fee')">Fee ${finMoney(fee)} · ${e.fee_paid ? 'paid ✓' : 'unpaid'}</button>` : '';
+          const reimBtn = reim > 0 ? `<button class="fin-paid-toggle ${e.reimbursement_paid ? 'paid' : 'owed'}" onclick="tempTogglePaid('${e.entry_id}','reim')">Reimb ${finMoney(reim)} · ${e.reimbursement_paid ? 'recovered ✓' : 'owed'}</button>` : '';
+          const rcpt = e.receipt_path ? `<button class="fin-paid-toggle" style="border-style:dashed;" onclick="tempReceiptOpen('${encodeURIComponent(e.receipt_path)}')">Receipt</button>` : '';
+          return `<div class="fin-task-line">
+            <div><div class="fin-task-title">${escapeHtml(e.title || 'One-off work')}</div><div class="fin-task-co">${fmtDate(e.completed_at)}</div></div>
+            <div class="fin-task-money">${feeBtn}${reimBtn}${rcpt}</div>
+          </div>`;
+        }).join('');
+      const action = tc.convertedLeadId
+        ? `<span class="fin-retainer-chip">Converted · in approval queue</span>`
+        : `<button class="btn-gold" style="padding:5px 12px;" onclick="convertTempClient('${tc.id}')">Convert to client</button>`;
+      return `<div class="wi-card" style="margin-bottom:12px;">
+        <div class="wi-row" style="border-top:none;">
+          <div>
+            <div class="wi-name">${escapeHtml(tc.name || tc.email || 'Temporary client')}</div>
+            <div class="wi-meta">${escapeHtml(tc.email || '')}${tc.phone ? ' · ' + escapeHtml(tc.phone) : ''}${tc.createdByName ? ' · added by ' + escapeHtml(tc.createdByName) : ''}</div>
+            <div class="wi-meta" style="margin-top:3px;">Fees ${cell(tc.feeCharged)} · Reimb ${cell(tc.reimOut)} · <strong style="color:${owed > 0 ? 'var(--rose)' : 'var(--ink-faint)'};">Owed ${owed > 0 ? finMoney(owed) : '—'}</strong></div>
+          </div>
+          <div>${action}</div>
+        </div>
+        ${entryLines ? `<div style="padding:2px 2px 4px;">${entryLines}</div>` : ''}
+      </div>`;
+    };
+
+    wrap.innerHTML = `<h3 class="fin-section-title">Temporary clients <small>one-off · ${list.length} · convert to a full client anytime</small></h3>${list.map(card).join('')}`;
+  };
+
+  window.tempTogglePaid = async function (entryId, kind) {
+    const row = (finTempCache || []).find(r => r.entry_id === entryId);
+    if (!row) return;
+    const field = kind === 'fee' ? 'fee_paid' : 'reimbursement_paid';
+    const next = !row[field];
+    const { error } = await sb.rpc('curator_set_temp_entry_paid', { _entry_id: entryId, _kind: kind, _paid: next });
+    if (error) { alert('Could not update: ' + error.message); return; }
+    row[field] = next;
+    renderTempClients();
+  };
+
+  window.convertTempClient = async function (tempId) {
+    if (!confirm('Convert this temporary client into a lead? It goes to the super-admin for acceptance, then becomes a full client with a portal.')) return;
+    const { error } = await sb.rpc('curator_convert_temp_client', { _temp_client_id: tempId });
+    if (error) { alert('Could not convert: ' + error.message); return; }
+    await loadAdvisorMoney(true);
+    alert('Sent to the super-admin for acceptance. Track it under “Your walk-ins” on the Clients tab.');
+  };
+
+  window.tempReceiptOpen = async function (encPath) {
+    const path = decodeURIComponent(encPath);
+    const { data, error } = await sb.storage.from('curator-files').createSignedUrl(path, 120);
+    if (error || !data || !data.signedUrl) { alert('Could not open the receipt: ' + ((error && error.message) || 'no URL')); return; }
+    window.open(data.signedUrl, '_blank');
   };
 
   // ════════════════════════════════════════════════════════════════════
