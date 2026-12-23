@@ -7565,9 +7565,20 @@
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(c);
     });
+    // Label each client with their company so you know who you paid for —
+    // a bare name isn't enough. Falls back to email when there's no company.
+    const clientLabel = (c) => {
+      const name = c.full_name || c.email || 'Client';
+      if (c.company_name) {
+        const extra = c.company_count > 1 ? ` +${c.company_count - 1} more` : '';
+        return `${name} — ${c.company_name}${extra}`;
+      }
+      if (c.full_name && c.email) return `${name} — ${c.email}`;
+      return name;
+    };
     let html = `<option value="">— Select a client —</option>` + [...groups.entries()].map(([adv, list]) =>
       `<optgroup label="${escapeHtml(adv)}">` +
-      list.map(c => `<option value="${c.id}">${escapeHtml(c.full_name || c.email || 'Client')}</option>`).join('') +
+      list.map(c => `<option value="${c.id}">${escapeHtml(clientLabel(c))}</option>`).join('') +
       `</optgroup>`).join('');
     // Temporary (one-off) clients — not yet converted — as their own group.
     try {
