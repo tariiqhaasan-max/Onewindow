@@ -913,6 +913,8 @@
   .wi-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); }
   .wi-name { font-weight: 600; color: var(--navy); font-size: 13.5px; }
   .wi-meta { font-size: 11.5px; color: var(--ink-faint); margin-top: 1px; }
+  .wi-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .wi-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
   /* Forms */
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
@@ -7417,12 +7419,19 @@
     if (error || !data || !data.length) { wrap.innerHTML = ''; return; }
     const amber = 'color:#8a6d1f; background:#fbf3df; border-color:#ecd9a8;';
     const rows = data.map(l => {
-      let chip, note;
+      let chip, note, actions = '';
       if (l.converted_to_client_id) {
         chip = '<span class="fin-retainer-chip">Portal created</span>';
       } else if (l.accepted_at) {
         const who = l.assigned_to_me ? 'you' : escapeHtml(l.assigned_advisor_name || 'an advisor');
         chip = `<span class="fin-retainer-chip">Accepted · assigned to ${who}</span>`;
+        // Accepted & assigned to me, not yet a portal → I can work on it now.
+        if (l.assigned_to_me) {
+          actions = `<div class="wi-actions">
+            <button class="btn-gold btn-row" onclick="advisorWalkinPortal('${l.id}')">Create portal</button>
+            <button class="btn-ghost btn-row" onclick="advisorWalkinChat('${l.id}')">Invite to chat</button>
+          </div>`;
+        }
       } else {
         chip = `<span class="fin-retainer-chip" style="${amber}">Awaiting acceptance</span>`;
       }
@@ -7432,13 +7441,63 @@
       return `<div class="wi-row">
         <div><div class="wi-name">${escapeHtml(l.name || l.email || 'Walk-in')}</div>
           <div class="wi-meta">${escapeHtml(l.email || '')}${l.phone ? ' · ' + escapeHtml(l.phone) : ''} · added ${fmtDate(l.created_at)}${note ? ' · ' + note : ''}</div></div>
-        ${chip}
+        <div class="wi-right">${chip}${actions}</div>
       </div>`;
     }).join('');
     wrap.innerHTML = `<div class="wi-card">
       <div class="wi-head">Your walk-ins <span>${data.length}</span></div>
       ${rows}
     </div>`;
+  };
+
+  // Advisor works an accepted+assigned walk-in: hand it to the curator-admin
+  // Worker (holds the service-role key) with the advisor's own token. The
+  // Worker authorises the caller server-side; a graceful message is shown if
+  // the advisor isn't yet permitted to create portals.
+  async function advisorWalkinInvite(leadId, mode, confirmMsg, btn) {
+    if (!leadId) return;
+    if (!confirm(confirmMsg)) return;
+    if (btn) { btn.disabled = true; btn.dataset._t = btn.textContent; btn.textContent = mode === 'full' ? 'Creating…' : 'Inviting…'; }
+    const reset = () => { if (btn) { btn.disabled = false; btn.textContent = btn.dataset._t || (mode === 'full' ? 'Create portal' : 'Invite to chat'); } };
+    try {
+      const { data: token } = await sb.auth.getSession();
+      const accessToken = token && token.session && token.session.access_token;
+      const res = await fetch(CURATOR_ADMIN_URL + '/invite-client', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+        body: JSON.stringify({ lead_id: leadId, mode })
+      });
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok || !data.ok) {
+        if (res.status === 401 || res.status === 403) {
+          alert('Your account isn\'t authorised to create portals yet. Ask a super admin to enable advisor portal creation (the curator-admin service needs to allow the assigned advisor).');
+        } else {
+          alert(data.error || 'Could not complete that. Please try again.');
+        }
+        reset();
+        return;
+      }
+      // Success → reflect the new portal/prospect everywhere the advisor sees.
+      if (typeof loadAdvisorWalkins === 'function') loadAdvisorWalkins();
+      if (typeof loadClients === 'function') loadClients();
+      alert(mode === 'full'
+        ? 'Portal created. The client now appears in your Clients list — you can chat and start their tasks there.'
+        : 'Chat invite sent. The client appears in your Clients list as a prospect — message them there.');
+    } catch (err) {
+      alert('Network error. Please try again.');
+      reset();
+    }
+  }
+  window.advisorWalkinPortal = function (leadId) {
+    const b = event && event.target;
+    advisorWalkinInvite(leadId, 'full',
+      'Create a full Curator portal for this walk-in? They\'ll get a branded email to set a password, and the client is assigned to you.', b);
+  };
+  window.advisorWalkinChat = function (leadId) {
+    const b = event && event.target;
+    advisorWalkinInvite(leadId, 'prospect',
+      'Invite this walk-in to a private chat? They get a lighter "let\'s talk" email to set a password and message you — no full onboarding yet.', b);
   };
 
   // ─── Super admin: accept a walk-in and assign it to an advisor ───
