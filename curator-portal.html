@@ -7507,9 +7507,20 @@
     if (advisorsCache.length === 0 && typeof loadAdvisors === 'function') { try { await loadAdvisors(); } catch (e) {} }
     const { data, error } = await sb.rpc('curator_pending_walkins');
     if (error || !data || !data.length) { wrap.innerHTML = ''; return; }
+    // Pull advisor emails so two advisors with the same name can be told apart
+    // when assigning. Best-effort — falls back to name-only if the RPC is absent.
+    const emailMap = {};
+    try {
+      const { data: ems } = await sb.rpc('curator_advisor_emails');
+      (ems || []).forEach(e => { emailMap[e.user_id] = e.email; });
+    } catch (_) {}
     const advOptions = advisorsCache
       .filter(a => a.is_active !== false)
-      .map(a => `<option value="${a.user_id}">${escapeHtml(a.full_name || a.user_id)}</option>`).join('');
+      .map(a => {
+        const em = emailMap[a.user_id];
+        const label = (a.full_name || a.user_id) + (em ? ' — ' + em : '');
+        return `<option value="${a.user_id}">${escapeHtml(label)}</option>`;
+      }).join('');
     const rows = data.map(l => `<div class="wi-row">
         <div><div class="wi-name">${escapeHtml(l.name || l.email || 'Walk-in')}</div>
           <div class="wi-meta">${escapeHtml(l.email || '')}${l.phone ? ' · ' + escapeHtml(l.phone) : ''}${l.business_type ? ' · ' + escapeHtml(l.business_type) : ''} · added by ${escapeHtml(l.created_by_name || 'an advisor')} ${fmtDate(l.created_at)}</div>
