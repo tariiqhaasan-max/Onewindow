@@ -7424,7 +7424,12 @@
     const rows = data.map(l => {
       let chip, note, actions = '';
       if (l.converted_to_client_id) {
-        chip = '<span class="fin-retainer-chip">Portal created</span>';
+        if (l.client_has_portal) {
+          chip = '<span class="fin-retainer-chip">Portal created</span>';
+        } else {
+          chip = '<span class="fin-retainer-chip" style="color:#1f7a4d; background:#e7f6ee; border-color:#bfe5cf;">Working · no portal</span>';
+          actions = `<div class="wi-actions"><button class="btn-ghost btn-row" onclick="advisorOpenWorkingClient('${l.converted_to_client_id}')">Open in Clients ▸</button></div>`;
+        }
       } else if (l.accepted_at) {
         const who = l.assigned_to_me ? 'you' : escapeHtml(l.assigned_advisor_name || 'an advisor');
         chip = `<span class="fin-retainer-chip">Accepted · assigned to ${who}</span>`;
@@ -7515,6 +7520,19 @@
       alert('Network error. Please try again.');
       if (b) { b.disabled = false; b.textContent = b.dataset._t || 'Start working'; }
     }
+  };
+  // Jump to a working client in the Clients list and open their workspace.
+  // Forces the filter to "All" so a prospect/working client isn't hidden.
+  window.advisorOpenWorkingClient = async function (clientId) {
+    if (!clientId) return;
+    if (typeof switchTab === 'function') switchTab('clients');
+    if (typeof loadClients === 'function' && !((clientsCache || []).some(c => c.id === clientId))) {
+      try { await loadClients(); } catch (e) {}
+    }
+    document.querySelectorAll('#clientFilters .filter-pill').forEach(p =>
+      p.classList.toggle('active', p.dataset.filter === 'all'));
+    if (typeof renderClients === 'function') renderClients();
+    if (typeof openClientDrawer === 'function') openClientDrawer(clientId);
   };
   window.advisorWalkinPortal = function (leadId) {
     const b = event && event.target;
