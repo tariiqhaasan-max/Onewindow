@@ -915,6 +915,9 @@
   .wi-meta { font-size: 11.5px; color: var(--ink-faint); margin-top: 1px; }
   .wi-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
   .wi-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .portal-pill { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 700; letter-spacing: .3px; vertical-align: middle; }
+  .portal-pill.portal-yes { color: #1f7a4d; background: #e7f6ee; border: 1px solid #bfe5cf; }
+  .portal-pill.portal-no  { color: #8a6d1f; background: #fbf3df; border: 1px solid #ecd9a8; }
 
   /* Forms */
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
@@ -3961,7 +3964,7 @@
             <div class="col-meta">${escapeHtml(client.business_type || '')}</div>
           </td>
           <td class="client-activity-cell">${activityCell}</td>
-          <td><span class="pill client-${status}">${escapeHtml(status)}</span></td>
+          <td><span class="pill client-${status}">${escapeHtml(status)}</span>${client.user_id ? '<span class="portal-pill portal-yes">Portal active</span>' : '<span class="portal-pill portal-no">No portal yet</span>'}</td>
           ${isSuperAdmin ? `<td class="col-tight" onclick="event.stopPropagation()">${advisorSelectHTML(client)}</td>` : ''}
           <td class="col-tight col-meta">${fmtDate(client.created_at)}</td>
           <td class="col-tight col-meta">${client.last_active_at ? timeAgo(client.last_active_at) : '—'}</td>
@@ -7428,7 +7431,8 @@
         // Accepted & assigned to me, not yet a portal → I can work on it now.
         if (l.assigned_to_me) {
           actions = `<div class="wi-actions">
-            <button class="btn-gold btn-row" onclick="advisorWalkinPortal('${l.id}')">Create portal</button>
+            <button class="btn-gold btn-row" onclick="advisorStartWorking('${l.id}')">Start working</button>
+            <button class="btn-ghost btn-row" onclick="advisorWalkinPortal('${l.id}')">Create portal</button>
             <button class="btn-ghost btn-row" onclick="advisorWalkinChat('${l.id}')">Invite to chat</button>
           </div>`;
         }
@@ -7489,6 +7493,29 @@
       reset();
     }
   }
+  // Start working a walk-in WITHOUT a portal: creates a portal-less client
+  // (user_id null) assigned to the advisor. No login is issued yet — that's the
+  // later "Create portal" step. Worker-free.
+  window.advisorStartWorking = async function (leadId) {
+    if (!leadId) return;
+    if (!confirm('Start working this walk-in as a client now? No portal/login is created yet — you can work their fees, tasks and documents, and issue a portal later when you\'re ready.')) return;
+    const b = event && event.target;
+    if (b) { b.disabled = true; b.dataset._t = b.textContent; b.textContent = 'Starting…'; }
+    try {
+      const { data: cid, error } = await sb.rpc('curator_start_working_client', { _lead_id: leadId });
+      if (error) {
+        alert('Could not start: ' + error.message + (/function/.test(error.message || '') ? '\n\nIf the function is missing, run db/2026-12-30-working-clients.sql in Supabase.' : ''));
+        if (b) { b.disabled = false; b.textContent = b.dataset._t || 'Start working'; }
+        return;
+      }
+      if (typeof loadAdvisorWalkins === 'function') loadAdvisorWalkins();
+      if (typeof loadClients === 'function') await loadClients();
+      alert('Added to your Clients as a working client (no portal yet). Open the Clients tab to work their fees, tasks and documents — and use "Create portal" there when you\'re ready to give them a login.');
+    } catch (err) {
+      alert('Network error. Please try again.');
+      if (b) { b.disabled = false; b.textContent = b.dataset._t || 'Start working'; }
+    }
+  };
   window.advisorWalkinPortal = function (leadId) {
     const b = event && event.target;
     advisorWalkinInvite(leadId, 'full',
