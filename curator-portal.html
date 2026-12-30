@@ -8,27 +8,30 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --cream:        #f7f8f9;
-    --cream-2:      #eef0f2;
+    --cream:        #eef2f0;
+    --cream-2:      #e5ebe8;
     --paper:        #ffffff;
-    --ink:          #1f2227;
-    --ink-soft:     #5b6068;
-    --ink-faint:    #9aa0a8;
-    --navy:         #23262b;
-    --navy-soft:    #34383f;
-    --gold:         #c9a87c;
-    --gold-soft:    #e8dec4;
-    --rose:         #ab4232;
-    --line:         #e6e8eb;
-    --line-soft:    #f0f1f3;
-    --shadow:       0 14px 36px rgba(31, 34, 39, 0.07);
+    --ink:          #18211c;
+    --ink-soft:     #5c6761;
+    --ink-faint:    #949e98;
+    --navy:         #18211c;   /* dark text + dark active chips */
+    --navy-soft:    #dfe6e3;   /* light border / subtle hover */
+    --gold:         #15a06a;   /* primary green accent */
+    --gold-soft:    #d9f0e4;   /* light green fill */
+    --rose:         #d2503f;
+    --line:         #e5eae8;
+    --line-soft:    #eef3f1;
+    --shadow:       0 14px 36px rgba(20, 40, 30, 0.08);
 
-    --sidebar-bg:   #23262b;
-    --sidebar-text: #9aa0a8;
-    --sidebar-active: #ffffff;
+    --green-press:  #0f7a4e;   /* darker green for button hover */
+    --amber:        #e2a33c;   /* reimbursements / warning */
 
-    --font-serif:   'Cormorant Garamond', Georgia, serif;
-    --font-sans:    'Jost', -apple-system, BlinkMacSystemFont, sans-serif;
+    --sidebar-bg:   #ffffff;
+    --sidebar-text: #5c6761;
+    --sidebar-active: #15805a;
+
+    --font-serif:   'Jost', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-sans:    'Jost', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   * { box-sizing: border-box; }
@@ -171,23 +174,23 @@
   body.is-app .auth-shell { display: none; }
 
   .app-topbar {
-    background: var(--navy); color: var(--cream);
+    background: var(--paper); color: var(--ink);
     padding: 14px 32px; display: flex;
     align-items: center; justify-content: space-between;
-    border-bottom: 1px solid var(--navy-soft);
+    border-bottom: 1px solid var(--line);
   }
   .app-brand { display: flex; align-items: center; gap: 12px; }
   .app-brand-mark {
-    width: 26px; height: 26px; border-radius: 7px;
-    background: linear-gradient(135deg, #e8dec4 0%, #c9a87c 100%);
+    width: 28px; height: 28px; border-radius: 8px;
+    background: linear-gradient(135deg, #22b877 0%, #108a5c 100%);
   }
   .app-brand-name {
-    font-family: var(--font-serif);
-    font-size: 12px; letter-spacing: 4px; color: var(--gold-soft);
+    font-family: var(--font-sans);
+    font-size: 15px; letter-spacing: 2px; color: var(--ink); font-weight: 700;
   }
   .app-brand-name span {
-    color: var(--cream); margin-left: 8px;
-    font-style: italic; letter-spacing: 1px; text-transform: none;
+    color: var(--ink-soft); margin-left: 8px;
+    font-style: normal; letter-spacing: .3px; text-transform: none; font-weight: 500; font-size: 13px;
   }
   .app-brand-name span.advisor-badge {
     color: var(--gold);
@@ -496,15 +499,15 @@
     font-family: var(--font-sans);
   }
   .btn-danger:hover { background: #8c2e23; }
-  .app-user { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--gold-soft); }
-  .app-user-name { font-weight: 500; color: var(--cream); }
+  .app-user { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-soft); }
+  .app-user-name { font-weight: 600; color: var(--ink); }
   .app-signout {
-    background: transparent; color: var(--gold-soft);
-    border: 1px solid var(--gold); padding: 6px 12px; border-radius: 3px;
-    font-family: inherit; font-size: 11px; cursor: pointer;
-    letter-spacing: 0.5px; transition: background 0.15s, color 0.15s;
+    background: transparent; color: var(--ink-soft);
+    border: 1px solid var(--line); padding: 6px 14px; border-radius: 8px;
+    font-family: inherit; font-size: 12px; cursor: pointer;
+    letter-spacing: 0.2px; transition: background 0.15s, color 0.15s, border-color .15s;
   }
-  .app-signout:hover { background: var(--gold); color: var(--navy); }
+  .app-signout:hover { background: var(--gold); color: #fff; border-color: var(--gold); }
 
   /* ─── Notification bell (client topbar) ─── */
   .nb-wrap { position: relative; display: inline-flex; }
@@ -787,10 +790,10 @@
       padding: 14px 18px; flex-shrink: 0;
     }
   }
-  .app-nav-item:hover { color: var(--sidebar-active); background: rgba(255,255,255,0.05); }
+  .app-nav-item:hover { color: var(--sidebar-active); background: #f2f7f4; }
   .app-nav-item.active {
-    color: var(--sidebar-active); font-weight: 600;
-    border-left-color: var(--gold); background: rgba(255,255,255,0.07);
+    color: var(--sidebar-active); font-weight: 700;
+    border-left-color: var(--gold); background: var(--gold-soft);
   }
   @media (max-width: 720px) {
     .app-nav-item.active { border-left-color: transparent; border-bottom-color: var(--gold); }
@@ -919,6 +922,51 @@
   .portal-pill.portal-yes { color: #1f7a4d; background: #e7f6ee; border: 1px solid #bfe5cf; }
   .portal-pill.portal-no  { color: #8a6d1f; background: #fbf3df; border: 1px solid #ecd9a8; }
 
+  /* ─── Overview redesign (green / light) ─── */
+  .ov-top { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 16px; }
+  @media (max-width: 860px) { .ov-top { grid-template-columns: 1fr; } }
+  .ov-card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; box-shadow: 0 1px 2px rgba(20,40,30,.04), 0 14px 32px -24px rgba(20,40,30,.3); }
+  .ov-cash { display: flex; align-items: center; gap: 22px; }
+  .ov-donut { width: 124px; height: 124px; flex-shrink: 0; }
+  .ov-donut-pct { font-size: 25px; font-weight: 700; fill: var(--ink); font-family: var(--font-sans); }
+  .ov-cap { font-size: 12px; color: var(--ink-soft); margin: 0 0 4px; font-weight: 500; }
+  .ov-cash-val { font-size: 30px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -.4px; }
+  .ov-sub { font-size: 12.5px; color: var(--ink-faint); margin: 5px 0 0; }
+  .ov-out-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
+  .ov-out-big { font-size: 30px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -.4px; }
+  .ov-bar { margin-bottom: 13px; }
+  .ov-bar:last-child { margin-bottom: 0; }
+  .ov-bar-top { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-soft); margin-bottom: 6px; }
+  .ov-bar-top strong { color: var(--ink); font-weight: 700; }
+  .ov-track { height: 8px; background: #e9efec; border-radius: 20px; overflow: hidden; }
+  .ov-track span { display: block; height: 100%; border-radius: 20px; }
+  .ov-track span.green { background: var(--gold); }
+  .ov-track span.amber { background: var(--amber); }
+  .ov-stats { display: flex; gap: 30px; flex-wrap: wrap; align-items: baseline; padding: 2px 2px 20px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
+  .ov-stat { display: flex; gap: 10px; align-items: baseline; }
+  .ov-stat-label { font-size: 13.5px; color: var(--ink-soft); }
+  .ov-stat-val { font-size: 16px; font-weight: 700; color: var(--ink); }
+  .ov-stat.overdue { margin-left: auto; }
+  .ov-stat.overdue .ov-stat-val, .ov-stat.overdue .ov-stat-label { color: var(--rose); }
+  .ov-balances { padding: 22px 24px 12px; }
+  .ov-bal-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .ov-bal-title { font-size: 18px; font-weight: 700; color: var(--ink); margin: 0; }
+  .ov-bal-meta { font-size: 12.5px; color: var(--ink-faint); }
+  .ov-bal-table { width: 100%; border-collapse: collapse; }
+  .ov-bal-table th { text-align: left; font-size: 11px; letter-spacing: .4px; text-transform: uppercase; color: var(--ink-faint); font-weight: 600; padding: 10px 10px; border-bottom: 1px solid var(--line); }
+  .ov-bal-table th.num, .ov-bal-table td.num { text-align: right; }
+  .ov-bal-row { cursor: pointer; }
+  .ov-bal-row > td { padding: 14px 10px; border-bottom: 1px solid var(--line-soft); font-size: 14px; color: var(--ink); vertical-align: middle; }
+  .ov-bal-row:hover > td { background: #f6faf8; }
+  .ov-avatar { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--gold-soft); color: #117a53; font-size: 11px; font-weight: 700; margin-right: 10px; vertical-align: middle; }
+  .ov-bal-name { font-weight: 600; }
+  .ov-bal-svc { color: var(--ink-soft); }
+  .ov-bal-table td.num { font-weight: 600; }
+  .ov-owed { color: var(--rose); font-weight: 700; }
+  .ov-settled { color: #15935f; font-weight: 700; }
+  .ov-tip { font-size: 12.5px; color: var(--ink-faint); margin-top: 14px; }
+  .pane-cur { font-size: 13px; font-weight: 600; color: var(--ink-faint); letter-spacing: 1px; vertical-align: middle; margin-left: 6px; }
+
   /* Forms */
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
   @media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
@@ -943,14 +991,14 @@
   .field-input:disabled { background: var(--cream); color: var(--ink-faint); cursor: not-allowed; }
 
   .btn-primary {
-    background: var(--navy); color: var(--cream);
-    border: none; padding: 11px 24px;
-    border-radius: 4px; font-family: inherit;
-    font-size: 12px; letter-spacing: 1.5px;
-    text-transform: uppercase; font-weight: 600;
+    background: var(--gold); color: #fff;
+    border: none; padding: 11px 22px;
+    border-radius: 9px; font-family: inherit;
+    font-size: 12.5px; letter-spacing: .3px;
+    text-transform: none; font-weight: 600;
     cursor: pointer; transition: background 0.15s, transform 0.1s;
   }
-  .btn-primary:hover:not(:disabled) { background: var(--navy-soft); }
+  .btn-primary:hover:not(:disabled) { background: var(--green-press); }
   .btn-primary:active:not(:disabled) { transform: translateY(1px); }
   .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
@@ -964,14 +1012,14 @@
   .btn-ghost:hover { background: var(--cream-2); }
 
   .btn-gold {
-    background: var(--gold); color: var(--navy);
-    border: none; padding: 11px 24px;
-    border-radius: 4px; font-family: inherit;
-    font-size: 12px; letter-spacing: 1.5px;
-    text-transform: uppercase; font-weight: 700;
+    background: var(--gold); color: #fff;
+    border: none; padding: 11px 22px;
+    border-radius: 9px; font-family: inherit;
+    font-size: 12.5px; letter-spacing: .3px;
+    text-transform: none; font-weight: 600;
     cursor: pointer;
   }
-  .btn-gold:hover:not(:disabled) { background: #d4b88a; }
+  .btn-gold:hover:not(:disabled) { background: var(--green-press); }
   .btn-gold:disabled { opacity: 0.6; cursor: not-allowed; }
 
   .btn-danger {
@@ -2403,7 +2451,7 @@
       <section class="tab-pane" id="tab-advisor-money" data-role="advisor">
         <div class="pane-header">
           <p class="pane-eyebrow">Your practice</p>
-          <h1 class="pane-title">Overview</h1>
+          <h1 class="pane-title">Advisor overview <span class="pane-cur">PKR</span></h1>
           <p class="pane-sub">Work delivered, fees you've earned, money you've laid out on clients' behalf, and what's still owed to you — your clients, plus anyone you've paid for.</p>
         </div>
         <div style="display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; align-items:center;">
@@ -7997,32 +8045,56 @@
       recv: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 8.5 15.5M14.5 15.5h-6v-6"/></svg>'
     };
 
-    tiles.innerHTML = `<div class="fin-grid">
-      <div class="fin-card is-work">
-        <div class="fin-card-head"><span class="fin-ico">${ICO.work}</span><p class="fin-label">Work delivered</p></div>
-        <p class="fin-value">${completed}</p>
-        <p class="fin-sub">${open} open · ${completed + open} task${completed + open === 1 ? '' : 's'} total</p>
-        ${meter(pct(completed, completed + open), `${pct(completed, completed + open)}% delivered`)}
+    // Bare-number formatter (PKR shown once near the title, like the mockup).
+    const num = v => Number(v || 0).toLocaleString('en-PK');
+
+    // Overdue = outstanding on priced tasks completed more than 30 days ago.
+    const nowMs = Date.now();
+    let overdue = 0, pricedCompleted = 0;
+    tasks.forEach(t => {
+      const fee = Number(t.service_fee || 0), reim = Number(t.reimbursement || 0);
+      if (t.status === 'completed' && (fee > 0 || reim > 0)) pricedCompleted++;
+      let out = 0; if (!t.fee_paid) out += fee; if (!t.reimbursement_paid) out += reim;
+      if (out > 0 && t.completed_at && (nowMs - new Date(t.completed_at).getTime()) > 30 * 864e5) overdue += out;
+    });
+
+    const cashPct = pct(totalCollected, totalBilled);
+    const DON_C = 326.7; // 2π·52
+    const feeDuePct  = cOwed > 0 ? Math.round(cFeeOutstanding  / cOwed * 100) : 0;
+    const reimDuePct = cOwed > 0 ? Math.round(cReimOutstanding / cOwed * 100) : 0;
+
+    tiles.innerHTML = `
+      <div class="ov-top">
+        <div class="ov-card ov-cash">
+          <svg class="ov-donut" viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="#e7efe9" stroke-width="12"/>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="var(--gold)" stroke-width="12" stroke-linecap="round"
+              stroke-dasharray="${DON_C}" stroke-dashoffset="${(DON_C * (1 - cashPct / 100)).toFixed(1)}" transform="rotate(-90 60 60)"/>
+            <text x="60" y="68" text-anchor="middle" class="ov-donut-pct">${cashPct}%</text>
+          </svg>
+          <div class="ov-cash-text">
+            <p class="ov-cap">Cash received</p>
+            <p class="ov-cash-val">${num(totalCollected)}</p>
+            <p class="ov-sub">of ${num(totalBilled)} invoiced</p>
+          </div>
+        </div>
+        <div class="ov-card ov-out">
+          <div class="ov-out-head"><p class="ov-cap">Outstanding</p><p class="ov-out-big">${num(cOwed)}</p></div>
+          <div class="ov-bar">
+            <div class="ov-bar-top"><span>Fees due</span><strong>${num(cFeeOutstanding)}</strong></div>
+            <div class="ov-track"><span class="green" style="width:${feeDuePct}%"></span></div>
+          </div>
+          <div class="ov-bar">
+            <div class="ov-bar-top"><span>Reimbursements due</span><strong>${num(cReimOutstanding)}</strong></div>
+            <div class="ov-track"><span class="amber" style="width:${reimDuePct}%"></span></div>
+          </div>
+        </div>
       </div>
-      <div class="fin-card">
-        <div class="fin-card-head"><span class="fin-ico">${ICO.fee}</span><p class="fin-label">Consulting fees earned</p></div>
-        <p class="fin-value">${finMoney(cFeeCharged)}</p>
-        <p class="fin-sub">${finMoney(cFeeCollected)} collected · ${finMoney(cFeeOutstanding)} due</p>
-        ${meter(pct(cFeeCollected, cFeeCharged), `${pct(cFeeCollected, cFeeCharged)}% collected`)}
-      </div>
-      <div class="fin-card is-reimb">
-        <div class="fin-card-head"><span class="fin-ico">${ICO.reimb}</span><p class="fin-label">Reimbursements paid on behalf</p></div>
-        <p class="fin-value">${finMoney(cReimOut)}</p>
-        <p class="fin-sub">${finMoney(cReimRec)} recovered · ${finMoney(cReimOutstanding)} to recover</p>
-        ${meter(pct(cReimRec, cReimOut), `${pct(cReimRec, cReimOut)}% recovered`)}
-      </div>
-      <div class="fin-card is-receivable">
-        <div class="fin-card-head"><span class="fin-ico">${ICO.recv}</span><p class="fin-label">Owed to you (receivable)</p></div>
-        <p class="fin-value">${finMoney(cOwed)}</p>
-        <p class="fin-sub">${finMoney(cFeeOutstanding)} fees + ${finMoney(cReimOutstanding)} reimbursements${tempTotal > 0 ? ' · incl. one-off' : ''}</p>
-        ${meter(pct(totalCollected, totalBilled), `${pct(totalCollected, totalBilled)}% of billings settled`)}
-      </div>
-    </div>`;
+      <div class="ov-stats">
+        <div class="ov-stat"><span class="ov-stat-label">Fees earned</span><span class="ov-stat-val">${num(cFeeCharged)}</span></div>
+        <div class="ov-stat"><span class="ov-stat-label">Paid for clients</span><span class="ov-stat-val">${num(cReimOut)}</span></div>
+        <div class="ov-stat overdue"><span class="ov-stat-label">Overdue</span><span class="ov-stat-val">${num(overdue)}</span></div>
+      </div>`;
 
     const rows = [...byClient.values()].sort((a, b) =>
       ((b.feeCharged - b.feeCollected) + (b.reimOut - b.reimRec)) -
@@ -8065,37 +8137,43 @@
           </div>`;
         }).join('');
 
-      return `<tr class="fin-client-row" id="finRow-${c.clientId}" onclick="finToggleClient('${c.clientId}')">
-          <td><span class="fin-caret">▶</span><span class="fin-client-name">${escapeHtml(name)}</span>${retChip}<div class="fin-task-co">${c.completed}/${c.total} done · ${coList.length} ${coList.length === 1 ? 'company' : 'companies'}</div></td>
-          <td class="num">${cell(c.feeCharged)}</td>
-          <td class="num">${cell(c.reimOut)}</td>
-          <td class="num">${cell(c.feeCollected + c.reimRec)}</td>
-          <td class="num">${owedCell(cOwed)}</td>
+      const invoiced = c.feeCharged + c.reimOut;
+      const received = c.feeCollected + c.reimRec;
+      const outAmt = invoiced - received;
+      const priced = c.tasks.filter(t => Number(t.service_fee || 0) > 0 || Number(t.reimbursement || 0) > 0)
+        .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
+      const svc = priced.length
+        ? (escapeHtml(priced[0].title || 'Service') + (priced.length > 1 ? ` +${priced.length - 1}` : ''))
+        : '<span class="fin-zero">—</span>';
+      const outCell = outAmt > 0 ? `<span class="ov-owed">${num(outAmt)}</span>` : `<span class="ov-settled">Settled</span>`;
+      return `<tr class="ov-bal-row" id="finRow-${c.clientId}" onclick="finToggleClient('${c.clientId}')">
+          <td><span class="ov-avatar">${escapeHtml(initialsOf(name))}</span><span class="ov-bal-name">${escapeHtml(name)}</span>${retChip}</td>
+          <td class="ov-bal-svc">${svc}</td>
+          <td class="num">${num(invoiced)}</td>
+          <td class="num">${num(received)}</td>
+          <td class="num">${outCell}</td>
         </tr>
         <tr class="fin-detail" id="finDetail-${c.clientId}" style="display:none;"><td colspan="5"><div class="fin-detail-inner">${taskLines || '<div class="fin-task-co" style="padding:8px 0;">No priced tasks for this client yet.</div>'}</div></td></tr>`;
     };
 
-    wrap.innerHTML = `<h3 class="fin-section-title">By client <small>${rows.length} client${rows.length === 1 ? '' : 's'} · tap a row for task detail</small></h3>
-    <table class="fin-table">
-      <thead><tr>
-        <th>Client</th>
-        <th class="num">Consulting fees</th>
-        <th class="num">Reimbursements</th>
-        <th class="num">Collected</th>
-        <th class="num">Owed to you</th>
-      </tr></thead>
-      <tbody>
-        ${rows.map(clientRow).join('')}
-        <tr class="fin-foot">
-          <td>All clients</td>
-          <td class="num">${cell(feeCharged)}</td>
-          <td class="num">${cell(reimOut)}</td>
-          <td class="num">${cell(feeCollected + reimRec)}</td>
-          <td class="num">${owedCell(owed)}</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="fin-sub" style="margin-top:12px;">Tip: click a client to see each priced task, and use the fee / reimbursement buttons to mark what the client has settled. Open a client from the <strong>Clients</strong> tab to edit amounts on individual tasks.${tempTotal > 0 ? ' Temporary (one-off) clients are listed separately below and are included in the tiles above.' : ''}</p>`;
+    wrap.innerHTML = `
+    <div class="ov-card ov-balances">
+      <div class="ov-bal-head">
+        <h3 class="ov-bal-title">Client balances</h3>
+        <span class="ov-bal-meta">${pricedCompleted} service${pricedCompleted === 1 ? '' : 's'} completed</span>
+      </div>
+      <table class="ov-bal-table">
+        <thead><tr>
+          <th>Client</th>
+          <th>Service</th>
+          <th class="num">Invoiced</th>
+          <th class="num">Received</th>
+          <th class="num">Outstanding</th>
+        </tr></thead>
+        <tbody>${rows.map(clientRow).join('')}</tbody>
+      </table>
+    </div>
+    <p class="ov-tip">Tap a client to see each priced task and mark fees / reimbursements settled. Open a client from the <strong>Clients</strong> tab to edit amounts.${tempTotal > 0 ? ' Temporary (one-off) clients are listed separately below and included in the totals above.' : ''}</p>`;
   };
 
   window.finToggleClient = function (clientId) {
