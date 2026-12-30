@@ -2401,11 +2401,11 @@
         <div class="pane-header">
           <p class="pane-eyebrow">Your practice</p>
           <h1 class="pane-title">Overview</h1>
-          <p class="pane-sub">Work delivered, fees you've earned, money you've laid out on clients' behalf, and what's still owed to you — across every client.</p>
+          <p class="pane-sub">Work delivered, fees you've earned, money you've laid out on clients' behalf, and what's still owed to you — your clients, plus anyone you've paid for.</p>
         </div>
         <div style="display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; align-items:center;">
-          <select class="field-input" id="finFilterAdvisor" style="max-width:220px; display:none;" onchange="renderAdvisorMoney()">
-            <option value="">All advisors</option>
+          <select class="field-input" id="finFilterAdvisor" style="max-width:220px; display:none;" onchange="renderAdvisorMoney();renderTempClients()">
+            <option value="">My clients</option>
           </select>
           <button class="btn-primary" onclick="openQuickEntry()" style="margin-left:auto;">＋ Add fee / reimbursement</button>
           <button class="btn-ghost" onclick="loadAdvisorMoney(true)">↻ Refresh</button>
@@ -7821,28 +7821,32 @@
       fee_paid: r.fee_paid, reimbursement_paid: r.reimbursement_paid,
       completed_at: r.completed_at,
       assigned_advisor_id: r.assigned_advisor_id,
+      logged_by_advisor: r.logged_by_advisor,
       curator_clients: r.client_id ? { id: r.client_id, full_name: r.client_name, email: r.client_email } : null,
       curator_companies: r.company_id ? { id: r.company_id, name: r.company_name, annual_retainer: r.company_annual_retainer, retainer_accepted_at: r.company_retainer_accepted_at } : null
     }));
     finLoaded = true;
 
-    // Advisor filter — built from the firm-wide data itself (shown when the
-    // practice has more than one advisor, so you can view a colleague's book).
+    // Advisor filter. Default for EVERYONE is "My clients" (own + ones I paid
+    // for). Only a super admin gets the dropdown to expand to a colleague's
+    // book or the whole practice — a regular advisor only ever sees their own
+    // scope, so no dropdown.
     const sel = $('finFilterAdvisor');
     if (sel) {
-      const names = {};
-      finTasksCache.forEach(t => { if (t.assigned_advisor_id) names[t.assigned_advisor_id] = names[t.assigned_advisor_id] || null; });
-      (data || []).forEach(r => { if (r.assigned_advisor_id && r.advisor_name) names[r.assigned_advisor_id] = r.advisor_name; });
-      const ids = Object.keys(names);
-      if (ids.length >= 2) {
+      if (!isSuperAdmin) {
+        sel.style.display = 'none';
+        sel.value = '';
+      } else {
+        const names = {};
+        (data || []).forEach(r => { if (r.assigned_advisor_id && r.advisor_name) names[r.assigned_advisor_id] = r.advisor_name; });
+        const ids = Object.keys(names);
         const keep = sel.value;
         sel.style.display = '';
-        sel.innerHTML = `<option value="">All advisors</option>` +
-          ids.map(id => `<option value="${id}">${escapeHtml(names[id] || 'Unassigned')}</option>`).join('') +
-          `<option value="__none">— Unassigned —</option>`;
-        sel.value = keep;
-      } else {
-        sel.style.display = 'none';
+        sel.innerHTML = `<option value="">My clients</option>`
+          + `<option value="__all">All advisors (whole practice)</option>`
+          + ids.map(id => `<option value="${id}">${escapeHtml(names[id] || 'Unassigned')}</option>`).join('')
+          + `<option value="__none">— Unassigned —</option>`;
+        sel.value = keep || '';
       }
     }
 
@@ -7861,13 +7865,21 @@
     const wrap  = $('finTableWrap');
     if (!tiles || !wrap) return;
 
-    // Advisor filter: narrow to one colleague's book (or unassigned clients).
+    // Scope. Default ('') = my clients + any client I logged a payment for.
+    // Super admins can switch to a colleague's book, the whole practice
+    // ('__all') or unassigned clients.
+    const myId = (currentUser && currentUser.id) || null;
     let tasks = finTasksCache;
     const advFilter = (($('finFilterAdvisor') || {}).value) || '';
-    if (advFilter === '__none') {
+    if (advFilter === '__all') {
+      // whole practice — no filter
+    } else if (advFilter === '__none') {
       tasks = tasks.filter(t => !t.assigned_advisor_id);
     } else if (advFilter) {
       tasks = tasks.filter(t => t.assigned_advisor_id === advFilter);
+    } else {
+      // My clients: assigned to me OR a client I paid for (I logged the entry).
+      tasks = tasks.filter(t => t.assigned_advisor_id === myId || t.logged_by_advisor === myId);
     }
 
     // Aggregate — practice totals + per-client rollups.
@@ -7904,13 +7916,16 @@
     const owed = feeOutstanding + reimOutstanding;
 
     // Temporary (one-off) clients — summed in to the practice TILES only (they
-    // have their own section). They have a creator, not an assignee: include
-    // all when no filter / the selected advisor's own / none under "Unassigned".
+    // have their own section). They have a creator, not an assignee. Default
+    // ('') = my own one-offs; '__all' = everyone's; a specific advisor = theirs;
+    // '__none' (unassigned) = none (they always have a creator).
     let tFeeCharged = 0, tFeeCollected = 0, tReimOut = 0, tReimRec = 0;
     (finTempCache || []).forEach(r => {
       if (!r.entry_id) return;
       if (advFilter === '__none') return;
-      if (advFilter && r.created_by_advisor !== advFilter) return;
+      if (advFilter === '__all') { /* all */ }
+      else if (advFilter) { if (r.created_by_advisor !== advFilter) return; }
+      else { if (r.created_by_advisor !== myId) return; }
       const fee = Number(r.service_fee || 0), reim = Number(r.reimbursement || 0);
       tFeeCharged += fee; if (r.fee_paid) tFeeCollected += fee;
       tReimOut += reim;   if (r.reimbursement_paid) tReimRec += reim;
@@ -8051,9 +8066,17 @@
   window.renderTempClients = function () {
     const wrap = $('finTempWrap');
     if (!wrap) return;
+    // Scope one-offs to the same view as the tiles: default = my own, a chosen
+    // advisor = theirs, '__all' = everyone's, '__none' = none.
+    const advFilter = (($('finFilterAdvisor') || {}).value) || '';
+    const myId = (currentUser && currentUser.id) || null;
     // Group flat rows (one per entry) into { info, entries[] }.
     const byTc = new Map();
     (finTempCache || []).forEach(r => {
+      if (advFilter === '__none') return;
+      else if (advFilter === '__all') { /* all */ }
+      else if (advFilter) { if (r.created_by_advisor !== advFilter) return; }
+      else { if (r.created_by_advisor !== myId) return; }
       if (!byTc.has(r.temp_client_id)) {
         byTc.set(r.temp_client_id, {
           id: r.temp_client_id, name: r.name, email: r.email, phone: r.phone,
