@@ -985,6 +985,42 @@
     .chome-cols { grid-template-columns: 1fr; }
     .chome-meta { text-align: left; padding-top: 0; }
   }
+  .tile-click { cursor: pointer; transition: filter .12s; }
+  .tile-click:hover { filter: brightness(0.98); }
+
+  /* ── Client Billing view ── */
+  .bill-summary { padding: 22px 26px; margin-bottom: 16px; }
+  .bill-sum-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 18px; }
+  .bill-sum-cell { display: flex; flex-direction: column; gap: 4px; }
+  .bill-sum-label { font-size: 13px; font-weight: 700; color: var(--ink-faint); }
+  .bill-sum-val { font-size: 24px; font-weight: 800; color: var(--navy); }
+  .bill-sum-cell.total .bill-sum-val { color: var(--gold); }
+  .bill-sum-op { font-size: 22px; font-weight: 700; color: var(--navy-soft); padding-bottom: 4px; }
+  .bill-sum-paid { margin-top: 12px; font-size: 13px; font-weight: 600; color: #117a53; }
+  .bill-lines { padding: 8px 26px; }
+  .bill-head, .bill-row { display: grid; grid-template-columns: 1fr 120px 120px 120px; gap: 12px; align-items: center; }
+  .bill-head { padding: 14px 0 10px; border-bottom: 2px solid var(--line); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--ink-faint); }
+  .bill-head .bill-c-amt { text-align: right; }
+  .bill-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .bill-row:last-child { border-bottom: none; }
+  .bill-c-amt { text-align: right; font-weight: 700; color: var(--navy); }
+  .bill-title { font-weight: 700; color: var(--navy); }
+  .bill-sub { font-size: 13px; color: var(--ink-faint); margin-top: 2px; }
+  .amt-paid { color: var(--ink-faint); text-decoration: line-through; }
+  .amt-tick { color: #15935f; margin-left: 4px; }
+  .bill-status { display: inline-block; padding: 4px 11px; border-radius: 20px; font-size: 12px; font-weight: 700; }
+  .bill-status.paid { background: var(--gold-soft); color: #117a53; }
+  .bill-status.due { background: #fcead2; color: #b26a1a; }
+  .bill-receipt { display: inline-block; margin-top: 8px; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; color: var(--gold); cursor: pointer; }
+  .bill-receipt:hover { background: var(--line-soft); }
+  .bill-receipt.muted { color: var(--ink-faint); border-style: dashed; cursor: default; }
+  .bill-foot { font-size: 12.5px; color: var(--ink-faint); margin-top: 14px; line-height: 1.5; }
+  @media (max-width: 680px) {
+    .bill-head { display: none; }
+    .bill-row { grid-template-columns: 1fr auto; row-gap: 6px; }
+    .bill-c-item { grid-column: 1 / -1; }
+    .bill-c-amt { text-align: left; font-size: 14px; }
+  }
   .ov-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
   .ov-h1 { margin: 0; font-size: 34px; }
   .ov-header-actions { display: flex; align-items: center; gap: 10px; }
@@ -2303,7 +2339,7 @@
             <p class="chome-tile-label">Unread messages</p>
             <p class="chome-tile-value" id="stat-msgs">0</p>
           </div>
-          <div class="chome-tile tile-pay">
+          <div class="chome-tile tile-pay tile-click" onclick="switchTab('billing')" title="View billing">
             <p class="chome-tile-label">Payment due</p>
             <p class="chome-tile-value" id="stat-paydue">—</p>
           </div>
@@ -2355,6 +2391,17 @@
         </div>
         <div class="client-company-bar" id="clientDeadlinesCompanyBar" style="display:none;"></div>
         <div id="clientDeadlinesContainer">
+          <div class="placeholder"><h4 class="placeholder-title">Loading…</h4></div>
+        </div>
+      </section>
+
+      <section class="tab-pane" id="tab-billing" data-role="client">
+        <div class="pane-header">
+          <p class="pane-eyebrow">Workspace</p>
+          <h1 class="pane-title">Billing</h1>
+          <p class="pane-sub">Your fees and reimbursable costs, with supporting receipts. Fees are our charges; expenses are government or third-party costs we paid on your behalf.</p>
+        </div>
+        <div id="clientBillingBody">
           <div class="placeholder"><h4 class="placeholder-title">Loading…</h4></div>
         </div>
       </section>
@@ -2969,6 +3016,7 @@
       if (name === 'advisor-deadlines') loadAdvisorDeadlines();
     } else {
       if (name === 'requests') loadClientRequests();
+      if (name === 'billing' && typeof renderClientBilling === 'function') renderClientBilling();
     }
   };
 
@@ -3010,6 +3058,7 @@
           <div class="app-nav-item active" data-tab="home"      onclick="switchTab('home')">Home</div>
           <div class="app-nav-item"        data-tab="tasks"     onclick="switchTab('tasks')">Tasks</div>
           <div class="app-nav-item"        data-tab="deadlines" onclick="switchTab('deadlines')">Deadlines</div>
+          <div class="app-nav-item"        data-tab="billing"   onclick="switchTab('billing')">Billing</div>
           <div class="app-nav-item"        data-tab="documents" onclick="switchTab('documents')">Documents</div>
           <div class="app-nav-item"        data-tab="requests"  onclick="switchTab('requests')">My requests</div>
           <div class="app-nav-item"        data-tab="messages"  onclick="switchTab('messages')">Messages</div>
@@ -4456,12 +4505,12 @@
     const feeDue = (t.service_fee != null && !t.fee_paid) || (t.reimbursement != null && !t.reimbursement_paid);
     const hasRequestedDoc = (clientDocsCache || []).some(d => d.task_id === t.id && d.status === 'requested');
     const hasOpenQuestions = (clientQuestionsCache || []).some(q => q.task_id === t.id && !q.answer && !q.answered_at);
-    if (hasRequestedDoc)   return { label: 'Upload',    primary: true  };
-    if (hasOpenQuestions)  return { label: 'Answer',    primary: true  };
+    if (hasRequestedDoc)   return { label: 'Upload',    primary: true,  tab: 'tasks'   };
+    if (hasOpenQuestions)  return { label: 'Answer',    primary: true,  tab: 'tasks'   };
     if (t.status === 'review' || t.needs_approval || t.awaiting_approval)
-                           return { label: 'Review',    primary: false };
-    if (feeDue)            return { label: 'View bill',  primary: false };
-    return { label: 'Open', primary: false };
+                           return { label: 'Review',    primary: false, tab: 'tasks'   };
+    if (feeDue)            return { label: 'View bill',  primary: false, tab: 'billing' };
+    return { label: 'Open', primary: false, tab: 'tasks' };
   }
 
   function renderClientHome() {
@@ -4502,7 +4551,7 @@
             return `<div class="attn-row">
               <div class="attn-date">${escapeHtml(shortDate(t.due_date))}</div>
               <div class="attn-title">${escapeHtml(t.title || 'Task')}</div>
-              <button class="attn-btn ${act.primary ? 'primary' : 'soft'}" onclick="switchTab('tasks')">${act.label}</button>
+              <button class="attn-btn ${act.primary ? 'primary' : 'soft'}" onclick="switchTab('${act.tab}')">${act.label}</button>
             </div>`;
           }).join('')
         : `<div class="attn-empty">You're all caught up — nothing waiting on you right now.</div>`;
@@ -4532,6 +4581,99 @@
       });
       adv.innerHTML = items.length ? items.join('') : `<div class="adv-empty">Your advisor will post service updates here.</div>`;
     }
+  }
+
+  // ─── Client Billing view ───
+  // Lists each billable item (task) with fees and reimbursable expenses shown
+  // separately, supporting receipt, and paid/outstanding status.
+  function renderClientBilling() {
+    const body = $('clientBillingBody');
+    if (!body) return;
+    const pkr = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
+    const coName = id => {
+      const c = (clientCompanies || []).find(x => x.id === id);
+      return c ? c.name : '';
+    };
+
+    const items = [];
+    (clientTasksCache || []).forEach(t => {
+      const isRecurringCompliance = t.is_compliance && t.recurrence && t.recurrence !== 'none';
+      const co = (clientCompanies || []).find(c => c.id === t.company_id);
+      const retainer = co && co.annual_retainer != null ? Number(co.annual_retainer) : null;
+      const retainerActive = isRecurringCompliance && retainer && retainer > 0 && !!(co && co.retainer_accepted_at);
+      const fee  = (!retainerActive && t.service_fee != null) ? Number(t.service_fee) : 0;
+      const reim = t.reimbursement != null ? Number(t.reimbursement) : 0;
+      if (fee <= 0 && reim <= 0) return;
+      const receipt = (clientDocsCache || []).find(d => d.task_id === t.id && d.kind === 'receipt' && d.status !== 'requested')
+                   || (clientDocsCache || []).find(d => d.task_id === t.id && d.status !== 'requested');
+      items.push({ t, fee, reim, feePaid: !!t.fee_paid, reimPaid: !!t.reimbursement_paid, receipt, retainerActive });
+    });
+
+    // Totals.
+    const feesDue  = items.reduce((s, i) => s + (i.fee  && !i.feePaid  ? i.fee  : 0), 0);
+    const expDue   = items.reduce((s, i) => s + (i.reim && !i.reimPaid ? i.reim : 0), 0);
+    const balance  = feesDue + expDue;
+    const paidSoFar = items.reduce((s, i) => s + (i.fee && i.feePaid ? i.fee : 0) + (i.reim && i.reimPaid ? i.reim : 0), 0);
+
+    if (!items.length) {
+      body.innerHTML = `<div class="placeholder"><h4 class="placeholder-title">Nothing to bill yet.</h4>When your advisor logs a fee or a government cost on your work, it'll appear here with the receipt.</div>`;
+      return;
+    }
+
+    // Summary card (concept: Fees + Expenses = Balance due).
+    let html = `<div class="card bill-summary">
+      <div class="bill-sum-row">
+        <div class="bill-sum-cell"><span class="bill-sum-label">Fees due</span><span class="bill-sum-val">${pkr(feesDue)}</span></div>
+        <span class="bill-sum-op">+</span>
+        <div class="bill-sum-cell"><span class="bill-sum-label">Expenses due</span><span class="bill-sum-val">${pkr(expDue)}</span></div>
+        <span class="bill-sum-op">=</span>
+        <div class="bill-sum-cell total"><span class="bill-sum-label">Balance due</span><span class="bill-sum-val">${pkr(balance)}</span></div>
+      </div>
+      ${paidSoFar > 0 ? `<div class="bill-sum-paid">${pkr(paidSoFar)} already settled</div>` : ''}
+    </div>`;
+
+    // Line items.
+    html += `<div class="card bill-lines">
+      <div class="bill-head">
+        <div class="bill-c-item">Item</div>
+        <div class="bill-c-amt">Fee</div>
+        <div class="bill-c-amt">Expenses</div>
+        <div class="bill-c-amt">Status</div>
+      </div>`;
+
+    items.forEach(i => {
+      const company = coName(i.t.company_id);
+      const outstanding = (i.fee && !i.feePaid ? i.fee : 0) + (i.reim && !i.reimPaid ? i.reim : 0);
+      const settled = outstanding <= 0;
+      const statusHtml = settled
+        ? `<span class="bill-status paid">Paid</span>`
+        : `<span class="bill-status due">${pkr(outstanding)} due</span>`;
+      let receiptHtml = '';
+      if (i.reim > 0 && i.receipt && i.receipt.storage_path) {
+        const sp = (i.receipt.storage_path || '').replace(/'/g, "\\'");
+        receiptHtml = `<button class="bill-receipt" onclick="docView('${sp}')">🧾 Receipt</button>`;
+      } else if (i.reim > 0) {
+        receiptHtml = `<span class="bill-receipt muted">Receipt pending</span>`;
+      }
+      html += `<div class="bill-row">
+        <div class="bill-c-item">
+          <div class="bill-title">${escapeHtml(i.t.title || 'Service')}</div>
+          <div class="bill-sub">${company ? escapeHtml(company) + ' · ' : ''}${i.t.completed_at ? 'Completed ' + shortDateFull(i.t.completed_at) : (i.retainerActive ? 'Covered by annual plan' : 'In progress')}</div>
+          ${receiptHtml}
+        </div>
+        <div class="bill-c-amt">${i.fee > 0 ? `<span class="${i.feePaid ? 'amt-paid' : ''}">${pkr(i.fee)}</span>${i.feePaid ? '<span class="amt-tick">✓</span>' : ''}` : '—'}</div>
+        <div class="bill-c-amt">${i.reim > 0 ? `<span class="${i.reimPaid ? 'amt-paid' : ''}">${pkr(i.reim)}</span>${i.reimPaid ? '<span class="amt-tick">✓</span>' : ''}` : '—'}</div>
+        <div class="bill-c-amt">${statusHtml}</div>
+      </div>`;
+    });
+
+    html += `</div>
+      <p class="bill-foot">Fees are Curator's charges. Expenses are government or third-party costs we paid on your behalf — the receipt is attached where available. To pay, message your advisor to confirm the method.</p>`;
+
+    body.innerHTML = html;
+  }
+  function shortDateFull(ts) {
+    return ts ? new Date(ts).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
   }
 
   // Show the client's company (or companies) on the Home dashboard — always,
