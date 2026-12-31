@@ -942,6 +942,10 @@
   .ov-settled { color: #15935f; font-weight: 700; }
   .ov-tip { font-size: 12.5px; color: var(--ink-faint); margin-top: 14px; }
   .pane-cur { font-size: 13px; font-weight: 600; color: var(--ink-faint); letter-spacing: 1px; vertical-align: middle; margin-left: 6px; }
+  .client-home-cos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -6px 0 22px; }
+  .client-home-cos:empty { display: none; }
+  .chc-label { font-size: 11px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; margin-right: 2px; }
+  .chc-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--gold-soft); color: #117a53; border: 1px solid #bfe5cf; border-radius: 20px; padding: 5px 13px; font-size: 13px; font-weight: 600; }
   .ov-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
   .ov-h1 { margin: 0; font-size: 34px; }
   .ov-header-actions { display: flex; align-items: center; gap: 10px; }
@@ -2248,6 +2252,8 @@
           <h1 class="pane-title">Welcome, <span id="welcomeName">friend</span>.</h1>
           <p class="pane-sub">A snapshot of where things stand today.</p>
         </div>
+
+        <div id="clientHomeCompanies" class="client-home-cos"></div>
 
         <!-- Kickoff banner — shown until client books call -->
         <div class="kickoff-banner" id="kickoffBanner">
@@ -4345,9 +4351,29 @@
       }
     } catch (e) { clientCompanies = []; }
     renderClientCompanyBar();
+    renderClientHomeCompanies();
     renderClientTasks();
     updateClientStats();
     updateNotifCount();
+  }
+
+  // Show the client's company (or companies) on the Home dashboard — always,
+  // even with a single company (the switcher bar only appears for 2+).
+  function renderClientHomeCompanies() {
+    const box = $('clientHomeCompanies');
+    if (!box) return;
+    let cos = (clientCompanies || []).slice();
+    // Fall back to the single business on the client record if no separate
+    // company rows have been added yet.
+    if (!cos.length && currentClient && currentClient.business_name) {
+      cos = [{ name: currentClient.business_name, business_type: currentClient.business_type }];
+    }
+    if (!cos.length) { box.innerHTML = ''; return; }
+    const label = cos.length > 1 ? 'Your companies' : 'Your company';
+    box.innerHTML = `<span class="chc-label">${label}</span>` + cos.map(co => {
+      const sub = co.business_type ? ` · ${escapeHtml(co.business_type)}` : '';
+      return `<span class="chc-chip">${escapeHtml(co.name || 'Company')}${sub}</span>`;
+    }).join('');
   }
 
   function renderClientCompanyBar() {
