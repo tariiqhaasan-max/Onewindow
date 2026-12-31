@@ -4,6 +4,7 @@
  * Privileged actions for Curator advisors:
  *   POST /invite-client    — convert a lead into a Curator client + send branded invite email
  *   POST /attach-login     — give an existing (portal-less) client a login + send set-password email
+ *   POST /update-client-email — change a client's email (and their auth login if they have one)
  *   POST /invite-advisor   — (super_admin only) create an advisor account + send set-password email
  *   POST /update-lead      — update lead status/notes (alternative to direct Supabase)
  *   POST /notify-advisor   — internal: DB calls this on new client message/upload
@@ -786,6 +787,102 @@ async function handleAttachLogin(request, env, origin) {
 
   } catch (err) {
     console.error('attach-login error:', err && err.message);
+    return json({ ok: false, error: err && err.message ? err.message : 'Unknown error' }, 500, origin);
+  }
+}
+
+// POST /update-client-email  { client_id, new_email }  — change a client's email.
+// If the client has a login (user_id), this updates their AUTH email (their
+// sign-in), keeping it confirmed so the existing password still works, and
+// mirrors it into curator_clients. If they have no login yet, it just updates
+// the record. Assigned-advisor-or-super-admin gated.
+async function handleUpdateClientEmail(request, env, origin) {
+  const advisorCheck = await verifyAdvisor(request, env);
+  if (advisorCheck.error) {
+    return json({ ok: false, error: advisorCheck.error }, advisorCheck.status, origin);
+  }
+  const advisor = advisorCheck.advisor;
+  const callerId = advisorCheck.user.id;
+
+  let payload;
+  try { payload = await request.json(); }
+  catch { return json({ ok: false, error: 'Invalid JSON' }, 400, origin); }
+
+  const clientId = (payload.client_id || '').trim();
+  const newEmail = (payload.new_email || '').trim().toLowerCase();
+  if (!clientId) return json({ ok: false, error: 'Missing client_id' }, 400, origin);
+  if (!newEmail || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail)) {
+    return json({ ok: false, error: 'Invalid email' }, 400, origin);
+  }
+
+  const client = await fetchClient(env, clientId);
+  if (!client) return json({ ok: false, error: 'Client not found' }, 404, origin);
+  if (advisor.role !== 'super_admin' &&
+      client.assigned_advisor_id &&
+      client.assigned_advisor_id !== callerId) {
+    return json({ ok: false, error: 'This client is assigned to another advisor.' }, 403, origin);
+  }
+
+  const h = {
+    'Content-Type': 'application/json',
+    'apikey': env.SUPABASE_SERVICE_ROLE_KEY,
+    'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+  };
+
+  // Guard: new email must not already belong to a DIFFERENT client record.
+  const dupeRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/curator_clients?email=eq.${encodeURIComponent(newEmail)}&select=id`,
+    { headers: { 'apikey': env.SUPABASE_SERVICE_ROLE_KEY, 'Authorization': `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` } }
+  );
+  const dupes = dupeRes.ok ? await dupeRes.json() : [];
+  if (dupes && dupes.some(d => d.id !== clientId)) {
+    return json({ ok: false, error: 'Another client already uses that email.' }, 409, origin);
+  }
+
+  try {
+    // Change the auth login first (only if they have one).
+    if (client.user_id) {
+      const authRes = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${client.user_id}`, {
+        method: 'PUT',
+        headers: h,
+        body: JSON.stringify({ email: newEmail, email_confirm: true }),
+      });
+      if (!authRes.ok) {
+        const t = await authRes.text();
+        let eb = {}; try { eb = JSON.parse(t); } catch { /* not JSON */ }
+        const exists =
+          eb.error_code === 'email_exists' ||
+          eb.code === 'email_exists' ||
+          /email.*exist|already.*regist/i.test(t);
+        return json(
+          { ok: false, error: exists ? 'That email is already registered to another account.' : `Auth email update failed: ${t}` },
+          exists ? 409 : 500,
+          origin
+        );
+      }
+    }
+
+    // Mirror into the client record.
+    const upRes = await fetch(`${env.SUPABASE_URL}/rest/v1/curator_clients?id=eq.${clientId}`, {
+      method: 'PATCH',
+      headers: h,
+      body: JSON.stringify({ email: newEmail }),
+    });
+    if (!upRes.ok) {
+      const t = await upRes.text();
+      return json({ ok: false, error: `Record update failed: ${t}` }, 500, origin);
+    }
+
+    return json({
+      ok: true,
+      client_id: clientId,
+      new_email: newEmail,
+      login_changed: !!client.user_id,
+      message: client.user_id ? 'Login email updated.' : 'Email updated.',
+    }, 200, origin);
+
+  } catch (err) {
+    console.error('update-client-email error:', err && err.message);
     return json({ ok: false, error: err && err.message ? err.message : 'Unknown error' }, 500, origin);
   }
 }
@@ -1671,6 +1768,13 @@ export default {
         return json({ ok: false, error: 'Origin not allowed' }, 403, origin);
       }
       return handleAttachLogin(request, env, origin);
+    }
+
+    if (url.pathname === '/update-client-email' && request.method === 'POST') {
+      if (origin && !ALLOWED_ORIGINS.includes(origin)) {
+        return json({ ok: false, error: 'Origin not allowed' }, 403, origin);
+      }
+      return handleUpdateClientEmail(request, env, origin);
     }
 
     if (url.pathname === '/invite-advisor' && request.method === 'POST') {

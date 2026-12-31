@@ -2734,6 +2734,28 @@
   </div>
 </div>
 
+<div class="newtype-overlay" id="editClientOverlay" onclick="closeEditClient(event)">
+  <div class="newtype-modal" onclick="event.stopPropagation()">
+    <h3 class="newtype-title">Edit client profile</h3>
+    <p class="newtype-sub">Update their contact and business details.</p>
+    <div class="newtype-grid">
+      <div><label class="field-label">Full name</label><input class="field-input" id="ecName" type="text" placeholder="e.g. Mehboob Ali"></div>
+      <div><label class="field-label">Phone</label><input class="field-input" id="ecPhone" type="tel" placeholder="+92 …"></div>
+    </div>
+    <label class="field-label">Email <span id="ecEmailHint" style="font-weight:400; color:var(--ink-faint);"></span></label>
+    <input class="field-input" id="ecEmail" type="email" placeholder="name@example.com">
+    <div class="newtype-grid">
+      <div><label class="field-label">Business name</label><input class="field-input" id="ecBizName" type="text" placeholder="e.g. Chinar House Resort (Pvt.) Ltd"></div>
+      <div><label class="field-label">Business type</label><input class="field-input" id="ecBizType" type="text" placeholder="e.g. Private Limited (SECP)"></div>
+    </div>
+    <div class="newtype-actions">
+      <button class="btn-ghost" onclick="closeEditClient()">Cancel</button>
+      <button class="btn-primary" id="ecSaveBtn" onclick="submitEditClient()">Save changes</button>
+    </div>
+    <span class="form-msg" id="ecMsg"></span>
+  </div>
+</div>
+
 <div class="newtype-overlay" id="addClientOverlay" onclick="closeAddClient(event)">
   <div class="newtype-modal" onclick="event.stopPropagation()">
     <h3 class="newtype-title">Add a client</h3>
@@ -4064,6 +4086,7 @@
             <div class="cprofile-name">${escapeHtml(client.full_name || '—')}</div>
             <div class="cprofile-sub">${escapeHtml(client.business_name || '—')}${client.business_type ? ' · ' + escapeHtml(client.business_type) : ''}</div>
           </div>
+          <button class="btn-ghost" style="padding:5px 12px; font-size:12px;" onclick="openEditClient('${client.id}')">Edit</button>
           <span class="pill client-${status}">${escapeHtml(status)}</span>
         </div>
         <div class="cprofile-grid">
@@ -7643,6 +7666,83 @@
     } catch (err) {
       alert('Network error. Please try again.');
       reset();
+    }
+  };
+  // ─── Edit a client's profile (name / email / phone / business) ───
+  // Non-email fields (and email while there's no portal yet) save straight to
+  // curator_clients. Changing the email of a client who already has a login
+  // routes through the worker's /update-client-email so their actual sign-in
+  // email changes too (not just the record).
+  let editClientId = null;
+  window.openEditClient = function (clientId) {
+    const c = (clientsCache || []).find(x => x.id === clientId);
+    if (!c) return;
+    editClientId = clientId;
+    $('ecName').value = c.full_name || '';
+    $('ecPhone').value = c.phone || '';
+    $('ecEmail').value = c.email || '';
+    $('ecBizName').value = c.business_name || '';
+    $('ecBizType').value = c.business_type || '';
+    $('ecEmailHint').textContent = c.user_id
+      ? '— this is their login; changing it updates their sign-in email'
+      : '— used when you create their portal';
+    const msg = $('ecMsg'); if (msg) { msg.textContent = ''; msg.className = 'form-msg'; }
+    $('editClientOverlay').classList.add('visible');
+  };
+  window.closeEditClient = function (e) {
+    if (e && e.target && e.target.id !== 'editClientOverlay') return;
+    const ov = $('editClientOverlay'); if (ov) ov.classList.remove('visible');
+  };
+  window.submitEditClient = async function () {
+    if (!editClientId) return;
+    const c = (clientsCache || []).find(x => x.id === editClientId);
+    if (!c) return;
+    const name    = ($('ecName').value || '').trim();
+    const phone   = ($('ecPhone').value || '').trim();
+    const email   = ($('ecEmail').value || '').trim();
+    const bizName = ($('ecBizName').value || '').trim();
+    const bizType = ($('ecBizType').value || '').trim();
+    const msg = $('ecMsg'); const btn = $('ecSaveBtn');
+    if (!name) { msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'Name is required.'; return; }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'That email doesn\'t look right.'; return; }
+    const hasPortal = !!c.user_id;
+    const emailChanged = email !== (c.email || '');
+    if (hasPortal && emailChanged && !email) { msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'A client with a portal must keep an email — it\'s their login.'; return; }
+
+    btn.disabled = true; msg.style.color = ''; msg.textContent = 'Saving…';
+    try {
+      // Email change on a portal'd client → worker (changes the auth login too).
+      if (hasPortal && emailChanged) {
+        const { data: token } = await sb.auth.getSession();
+        const accessToken = token && token.session && token.session.access_token;
+        const res = await fetch(CURATOR_ADMIN_URL + '/update-client-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+          body: JSON.stringify({ client_id: editClientId, new_email: email })
+        });
+        let d = {}; try { d = await res.json(); } catch (e) {}
+        if (!res.ok || !d.ok) {
+          btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)';
+          if (res.status === 404 && /not found/i.test(d.error || '')) {
+            msg.textContent = 'The email-change endpoint isn\'t deployed yet. Deploy the updated worker, then try again.';
+          } else {
+            msg.textContent = d.error || 'Could not change the login email.';
+          }
+          return;
+        }
+      }
+      // Other fields (plus email when there's no login yet) → direct update.
+      const patch = { full_name: name, phone: phone || null, business_name: bizName || null, business_type: bizType || null };
+      if (!hasPortal) patch.email = email || null;
+      const { error } = await sb.from('curator_clients').update(patch).eq('id', editClientId);
+      if (error) { btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'Could not save: ' + error.message; return; }
+      btn.disabled = false;
+      if (typeof loadClients === 'function') await loadClients();
+      if (typeof renderClients === 'function') renderClients();
+      closeEditClient();
+      if (typeof openClientDrawer === 'function') openClientDrawer(editClientId);
+    } catch (err) {
+      btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'Network error. Please try again.';
     }
   };
   window.advisorWalkinPortal = function (leadId) {
