@@ -3021,7 +3021,17 @@
       if (name === 'advisor-deadlines') loadAdvisorDeadlines();
     } else {
       if (name === 'requests') loadClientRequests();
-      if (name === 'billing' && typeof renderClientBilling === 'function') renderClientBilling();
+      if (name === 'billing' && typeof renderClientBilling === 'function') {
+        renderClientBilling();                        // instant paint from cache
+        // Pull fresh task state so any fee/reimbursement the advisor just
+        // marked paid is reflected, then re-render if still on Billing.
+        if (typeof loadClientTasks === 'function') {
+          loadClientTasks().then(() => {
+            const pane = document.getElementById('tab-billing');
+            if (pane && pane.classList.contains('active')) renderClientBilling();
+          });
+        }
+      }
     }
   };
 
@@ -4393,6 +4403,7 @@
 
   let clientMessagesCache = [];
   let clientTasksCache = [];
+  let clientTaskChannel = null;
   let clientCompanies = [];
   const retainerOfferDismissed = new Set();
   let clientCurrentCompanyId = null;
@@ -4472,6 +4483,37 @@
     renderClientTasks();
     updateClientStats();
     updateNotifCount();
+    if (!clientTaskChannel) subscribeClientTasks();
+  }
+
+  // Live-sync task changes (e.g. advisor marking a fee/reimbursement paid)
+  // into the client's Billing / Home / Payment-due without a reload. Mirrors
+  // subscribeClientMessages(). Best-effort: if realtime isn't enabled for
+  // curator_tasks, opening Billing still refreshes via loadClientTasks().
+  function subscribeClientTasks() {
+    if (!currentClient) return;
+    if (clientTaskChannel) sb.removeChannel(clientTaskChannel);
+    clientTaskChannel = sb.channel('curator-tasks-' + currentClient.id)
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: 'curator_tasks', filter: `client_id=eq.${currentClient.id}` },
+        (payload) => {
+          const row = payload.new || payload.old;
+          if (!row) return;
+          if (payload.eventType === 'DELETE') {
+            clientTasksCache = clientTasksCache.filter(t => t.id !== row.id);
+          } else {
+            const idx = clientTasksCache.findIndex(t => t.id === row.id);
+            if (idx >= 0) clientTasksCache[idx] = payload.new;
+            else clientTasksCache.push(payload.new);
+          }
+          // Re-paint everywhere the paid / fee state surfaces.
+          if (typeof updateClientStats === 'function') updateClientStats(); // → renderClientHome
+          const billPane = document.getElementById('tab-billing');
+          if (billPane && billPane.classList.contains('active') && typeof renderClientBilling === 'function') renderClientBilling();
+          const taskPane = document.getElementById('tab-tasks');
+          if (taskPane && taskPane.classList.contains('active') && typeof renderClientTasks === 'function') renderClientTasks();
+        })
+      .subscribe();
   }
 
   // ─── Client Home dashboard (concept) ───
