@@ -946,6 +946,11 @@
   .ov-h1 { margin: 0; font-size: 34px; }
   .ov-header-actions { display: flex; align-items: center; gap: 10px; }
   .ov-ghost { padding: 10px 14px; font-size: 15px; line-height: 1; }
+  .ov-month-wrap { position: relative; display: inline-flex; align-items: center; }
+  .ov-month-ico { position: absolute; left: 13px; width: 17px; height: 17px; color: var(--ink-soft); pointer-events: none; }
+  .ov-month { -webkit-appearance: none; appearance: none; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 34px 10px 38px; font-family: var(--font-sans); font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235c6761' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+  .ov-month:hover { border-color: var(--ink-faint); }
+  .ov-month:focus { outline: none; border-color: var(--gold); }
 
   /* Forms */
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
@@ -2434,6 +2439,10 @@
             <select class="field-input" id="finFilterAdvisor" style="max-width:220px; display:none;" onchange="renderAdvisorMoney();renderTempClients()">
               <option value="">My clients</option>
             </select>
+            <div class="ov-month-wrap">
+              <svg class="ov-month-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>
+              <select class="ov-month" id="finMonth" onchange="finMonthFilter=this.value;renderAdvisorMoney();renderTempClients()"></select>
+            </div>
             <button class="btn-ghost ov-ghost" onclick="loadAdvisorMoney(true)" title="Refresh">↻</button>
             <button class="btn-primary" onclick="openQuickEntry()">＋ Add entry</button>
           </div>
@@ -7373,7 +7382,28 @@
   let finPickerClients = [];   // firm-wide client list for the quick-entry picker
   let finTempCache = [];       // temporary (one-off) clients + their entries
   let finLoaded = false;
+  let finMonthFilter = null;   // null = not yet initialised; '' = All time; else 'YYYY-MM'
   const finMoney = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
+  const monthKey   = ts  => ts ? String(ts).slice(0, 7) : null;             // 'YYYY-MM'
+  const monthLabel = key => { const [y, m] = key.split('-'); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); };
+  function buildFinMonths() {
+    const sel = $('finMonth'); if (!sel) return;
+    const has = k => (finTasksCache || []).some(t => monthKey(t.completed_at) === k)
+                  || (finTempCache  || []).some(r => monthKey(r.completed_at) === k);
+    const set = new Set();
+    (finTasksCache || []).forEach(t => { const k = monthKey(t.completed_at); if (k) set.add(k); });
+    (finTempCache  || []).forEach(r => { const k = monthKey(r.completed_at); if (k) set.add(k); });
+    set.add(monthKey(new Date().toISOString()));            // always offer the current month
+    const months = [...set].sort().reverse();
+    if (finMonthFilter === null) {                          // first load → latest month that has data
+      finMonthFilter = months.find(has) || '';
+    } else if (finMonthFilter && !months.includes(finMonthFilter)) {
+      finMonthFilter = '';                                  // chosen month vanished → All time
+    }
+    sel.innerHTML = `<option value="">All time</option>`
+      + months.map(k => `<option value="${k}">${monthLabel(k)}</option>`).join('');
+    sel.value = finMonthFilter || '';
+  }
 
   // ─── Add client (walk-in → lead) ───
   // Advisors capture a walk-in/referral. Creates a lead in the normal pipeline
@@ -7929,6 +7959,7 @@
       finTempCache = temp || [];
     } catch (_) { finTempCache = []; }
 
+    buildFinMonths();
     renderAdvisorMoney();
     renderTempClients();
   }
@@ -7954,6 +7985,9 @@
       // My clients: assigned to me OR a client I paid for (I logged the entry).
       tasks = tasks.filter(t => t.assigned_advisor_id === myId || t.logged_by_advisor === myId);
     }
+
+    // Month scope — entries dated (completed_at) in the chosen month. '' = All time.
+    if (finMonthFilter) tasks = tasks.filter(t => monthKey(t.completed_at) === finMonthFilter);
 
     // Aggregate — practice totals + per-client rollups.
     let completed = 0, open = 0, feeCharged = 0, feeCollected = 0, reimOut = 0, reimRec = 0;
@@ -7995,6 +8029,7 @@
     let tFeeCharged = 0, tFeeCollected = 0, tReimOut = 0, tReimRec = 0;
     (finTempCache || []).forEach(r => {
       if (!r.entry_id) return;
+      if (finMonthFilter && monthKey(r.completed_at) !== finMonthFilter) return;
       if (advFilter === '__none') return;
       if (advFilter === '__all') { /* all */ }
       else if (advFilter) { if (r.created_by_advisor !== advFilter) return; }
@@ -8179,6 +8214,10 @@
     // Group flat rows (one per entry) into { info, entries[] }.
     const byTc = new Map();
     (finTempCache || []).forEach(r => {
+      // Month scope: with a month chosen, keep only entries dated in it (this
+      // also drops entry-less placeholder rows, so one-offs show under a month
+      // only when they have an entry in it; All time keeps everything).
+      if (finMonthFilter && monthKey(r.completed_at) !== finMonthFilter) return;
       if (advFilter === '__none') return;
       else if (advFilter === '__all') { /* all */ }
       else if (advFilter) { if (r.created_by_advisor !== advFilter) return; }
