@@ -1192,8 +1192,9 @@ async function handleWipeClient(request, env, origin) {
   const client = await fetchClient(env, clientId);
   if (!client) return json({ ok: false, error: 'Client not found' }, 404, origin);
 
-  // Must be in the closing window, and the typed name must match exactly.
-  if (client.status !== 'closing') {
+  // Normally must be in the closing window, UNLESS a super admin asks for an
+  // immediate one-step delete (force:true). The typed name must match either way.
+  if (client.status !== 'closing' && payload.force !== true) {
     return json({ ok: false, error: 'Client must be scheduled for deletion (closing) before an immediate wipe' }, 400, origin);
   }
   const expected = (client.full_name || '').trim();

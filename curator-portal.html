@@ -3825,6 +3825,30 @@
     } catch (e) { if (msg) { msg.textContent = 'Network error.'; msg.className = 'form-msg error'; } }
   };
 
+  // Delete a client immediately from ANY status (super admin only) — skips the
+  // dormant → schedule → wipe staging. Name-typed confirm; the worker re-checks
+  // the name and that the caller is a super admin.
+  window.deleteClientNow = async function (clientId, fullName) {
+    const expected = (fullName || '').trim();
+    const typed = prompt(`Permanently DELETE this client right now?\n\nThis removes their login, documents, tasks, messages and all records. It cannot be undone and skips the 15-day grace window.\n\nType the client's name to confirm:\n\n${expected}`);
+    if (typed === null) return;
+    if (typed.trim() !== expected) { alert('Name did not match. Deletion cancelled.'); return; }
+    const { data: token } = await sb.auth.getSession();
+    const accessToken = token && token.session && token.session.access_token;
+    try {
+      const res = await fetch(CURATOR_ADMIN_URL + '/wipe-client', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+        body: JSON.stringify({ client_id: clientId, confirm_name: typed.trim(), force: true })
+      });
+      let data = {}; try { data = await res.json(); } catch (e) {}
+      if (!res.ok || !data.ok) { alert(data.error || 'Delete failed.'); return; }
+      clientsCache = clientsCache.filter(c => c.id !== clientId);
+      renderClients();
+      if (typeof closeClientDrawer === 'function') closeClientDrawer();
+    } catch (e) { alert('Network error. Please try again.'); }
+  };
+
   // ─── Clients ───
   async function loadClients() {
     const container = $('clientsContainer');
@@ -4057,13 +4081,15 @@
         + '<button class="btn-gold" onclick="advisorCreateClientPortal(\'' + client.id + '\')">Create portal</button></div>'
       : '';
     const deactivateBanner = (isSuperAdmin && (status === 'active' || status === 'prospect'))
-      ? '<div class="lifecycle-bar"><div class="lifecycle-text">Deactivating moves this client to <strong>Dormant</strong> (reversible). You can schedule deletion only after deactivating.</div>'
-        + '<button class="btn-ghost" onclick="deactivateClient(\'' + client.id + '\')">Deactivate</button></div>'
+      ? '<div class="lifecycle-bar"><div class="lifecycle-text"><strong>Deactivate</strong> moves this client to Dormant (reversible). <strong>Delete now</strong> removes them permanently at once (skips the grace window).</div>'
+        + '<button class="btn-ghost" onclick="deactivateClient(\'' + client.id + '\')">Deactivate</button>'
+        + '<button class="btn-danger" onclick="deleteClientNow(\'' + client.id + '\', ' + JSON.stringify(client.full_name || '') + ')">Delete now</button></div>'
       : '';
     const dormantBanner = (isSuperAdmin && status === 'dormant')
-      ? '<div class="lifecycle-bar warn"><div class="lifecycle-text"><strong>Dormant.</strong> You can reactivate, or schedule deletion (a 15-day grace window during which their data is kept and they\'re notified).</div>'
+      ? '<div class="lifecycle-bar warn"><div class="lifecycle-text"><strong>Dormant.</strong> Reactivate, schedule deletion (a 15-day grace window during which their data is kept and they\'re notified), or delete now (permanent, at once).</div>'
         + '<button class="btn-ghost" onclick="reactivateClient(\'' + client.id + '\')">Reactivate</button>'
         + '<button class="btn-danger" onclick="scheduleDeletion(\'' + client.id + '\')">Schedule deletion</button>'
+        + '<button class="btn-danger" onclick="deleteClientNow(\'' + client.id + '\', ' + JSON.stringify(client.full_name || '') + ')">Delete now</button>'
         + '<span class="form-msg" id="lifecycleMsg"></span></div>'
       : '';
     const closingBanner = (isSuperAdmin && status === 'closing')
