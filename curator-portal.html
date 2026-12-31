@@ -946,6 +946,45 @@
   .client-home-cos:empty { display: none; }
   .chc-label { font-size: 11px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; margin-right: 2px; }
   .chc-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--gold-soft); color: #117a53; border: 1px solid #bfe5cf; border-radius: 20px; padding: 5px 13px; font-size: 13px; font-weight: 600; }
+
+  /* ── Client Home dashboard (concept) ── */
+  .chome-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .chome-meta { text-align: right; color: var(--ink-faint); font-size: 15px; font-weight: 600; padding-top: 34px; }
+  .chome-meta .chome-co { color: var(--ink); }
+  .chome-meta .chome-sep { margin: 0 8px; color: var(--navy-soft); }
+  .chome-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+  .chome-tile { border-radius: 16px; padding: 22px 24px; }
+  .chome-tile-label { margin: 0 0 12px; font-size: 14px; font-weight: 700; }
+  .chome-tile-value { margin: 0; font-size: 34px; font-weight: 800; color: var(--navy); letter-spacing: -0.5px; }
+  .tile-tasks { background: #e9f0fb; } .tile-tasks .chome-tile-label { color: #2a5db0; }
+  .tile-msgs { background: var(--gold-soft); } .tile-msgs .chome-tile-label { color: #117a53; }
+  .tile-pay { background: #fcead2; } .tile-pay .chome-tile-label { color: #b26a1a; }
+  .chome-cols { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; margin-bottom: 20px; align-items: start; }
+  .chome-attention, .chome-advisor { padding: 26px 28px; }
+  .chome-attention .card-title, .chome-advisor .card-title { margin-bottom: 8px; }
+  .attn-row { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .attn-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .attn-date { font-size: 13px; font-weight: 700; color: var(--ink-faint); min-width: 54px; }
+  .attn-title { flex: 1; font-weight: 700; color: var(--navy); }
+  .attn-btn { border: none; border-radius: 10px; padding: 9px 18px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .attn-btn.primary { background: var(--gold); color: #fff; }
+  .attn-btn.soft { background: var(--gold-soft); color: #117a53; }
+  .attn-btn:hover { filter: brightness(0.97); }
+  .attn-empty, .adv-empty { color: var(--ink-faint); padding: 18px 0 4px; }
+  .adv-item { padding: 15px 0; border-bottom: 1px solid var(--line); }
+  .adv-item:last-child { border-bottom: none; padding-bottom: 2px; }
+  .adv-title { font-weight: 700; color: var(--navy); margin-bottom: 3px; }
+  .adv-note { font-size: 14px; color: var(--ink-faint); }
+  .adv-link { display: inline-block; margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--gold); cursor: pointer; }
+  .adv-link:hover { text-decoration: underline; }
+  .chome-links { display: flex; flex-wrap: wrap; gap: 26px; padding: 4px 2px; }
+  .chome-link { font-weight: 700; color: var(--gold); cursor: pointer; }
+  .chome-link:hover { text-decoration: underline; }
+  @media (max-width: 820px) {
+    .chome-tiles { grid-template-columns: 1fr; }
+    .chome-cols { grid-template-columns: 1fr; }
+    .chome-meta { text-align: left; padding-top: 0; }
+  }
   .ov-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
   .ov-h1 { margin: 0; font-size: 34px; }
   .ov-header-actions { display: flex; align-items: center; gap: 10px; }
@@ -2247,39 +2286,45 @@
       <!-- ═══════ CLIENT VIEW TABS ═══════ -->
 
       <section class="tab-pane" id="tab-home" data-role="client">
-        <div class="pane-header">
-          <p class="pane-eyebrow">Dashboard</p>
-          <h1 class="pane-title">Welcome, <span id="welcomeName">friend</span>.</h1>
-          <p class="pane-sub">A snapshot of where things stand today.</p>
+        <div class="chome-head">
+          <div>
+            <p class="pane-eyebrow">Dashboard</p>
+            <h1 class="pane-title">Welcome back, <span id="welcomeName">friend</span></h1>
+          </div>
+          <div class="chome-meta" id="homeMeta"></div>
         </div>
 
-        <div id="clientHomeCompanies" class="client-home-cos"></div>
-
-
-        <div class="stat-row">
-          <div class="stat-card">
-            <p class="stat-label">Open tasks</p>
-            <p class="stat-value" id="stat-tasks">0</p>
-            <p class="stat-meta">Items waiting on you</p>
+        <div class="chome-tiles">
+          <div class="chome-tile tile-tasks">
+            <p class="chome-tile-label">Open tasks</p>
+            <p class="chome-tile-value" id="stat-tasks">0</p>
           </div>
-          <div class="stat-card">
-            <p class="stat-label">Documents</p>
-            <p class="stat-value" id="stat-docs">0</p>
-            <p class="stat-meta">Files in your library</p>
+          <div class="chome-tile tile-msgs">
+            <p class="chome-tile-label">Unread messages</p>
+            <p class="chome-tile-value" id="stat-msgs">0</p>
           </div>
-          <div class="stat-card">
-            <p class="stat-label">Unread messages</p>
-            <p class="stat-value" id="stat-msgs">0</p>
-            <p class="stat-meta">From your advisor</p>
+          <div class="chome-tile tile-pay">
+            <p class="chome-tile-label">Payment due</p>
+            <p class="chome-tile-value" id="stat-paydue">—</p>
           </div>
         </div>
-        <div class="card">
-          <h3 class="card-title">Recent activity</h3>
-          <p class="card-sub">Your last few interactions with the portal.</p>
-          <div class="placeholder" id="recentActivityBox">
-            <h4 class="placeholder-title">Nothing yet.</h4>
-            Once you upload documents, complete tasks, or exchange messages, you'll see them here.
+
+        <div class="chome-cols">
+          <div class="card chome-attention">
+            <h3 class="card-title">What needs your attention</h3>
+            <div id="homeAttention"></div>
           </div>
+          <div class="card chome-advisor">
+            <h3 class="card-title">With your advisor</h3>
+            <div id="homeAdvisor"></div>
+          </div>
+        </div>
+
+        <div class="chome-links">
+          <a class="chome-link" onclick="switchTab('documents')">My documents</a>
+          <a class="chome-link" onclick="switchTab('tasks')">Track services</a>
+          <a class="chome-link" id="homeMsgLink" onclick="switchTab('messages')">Message your advisor</a>
+          <a class="chome-link" onclick="switchTab('requests')">New request</a>
         </div>
       </section>
 
@@ -4367,11 +4412,126 @@
         clientCurrentCompanyId = null;
       }
     } catch (e) { clientCompanies = []; }
+    if (!clientAdvisorName) { await loadClientAdvisorName(); }
     renderClientCompanyBar();
-    renderClientHomeCompanies();
+    renderClientHome();
     renderClientTasks();
     updateClientStats();
     updateNotifCount();
+  }
+
+  // ─── Client Home dashboard (concept) ───
+  let clientAdvisorName = '';
+  async function loadClientAdvisorName() {
+    clientAdvisorName = '';
+    try {
+      const advId = currentClient && currentClient.assigned_advisor_id;
+      if (!advId) return;
+      const { data } = await sb.from('curator_advisor_profiles')
+        .select('full_name').eq('user_id', advId).maybeSingle();
+      if (data && data.full_name) clientAdvisorName = data.full_name;
+    } catch (e) { /* best-effort; falls back to "your advisor" */ }
+  }
+  function clientAdvisorFirst() {
+    return (clientAdvisorName || '').trim().split(/\s+/)[0] || '';
+  }
+
+  // Sum of what the client still owes: unpaid service fees (unless covered by an
+  // active annual retainer) + unpaid reimbursements, across their tasks.
+  function clientPaymentDue() {
+    let due = 0;
+    (clientTasksCache || []).forEach(t => {
+      const isRecurringCompliance = t.is_compliance && t.recurrence && t.recurrence !== 'none';
+      const co = (clientCompanies || []).find(c => c.id === t.company_id);
+      const retainer = co && co.annual_retainer != null ? Number(co.annual_retainer) : null;
+      const retainerActive = isRecurringCompliance && retainer && retainer > 0 && !!(co && co.retainer_accepted_at);
+      if (!retainerActive && t.service_fee != null && !t.fee_paid) due += Number(t.service_fee || 0);
+      if (t.reimbursement != null && !t.reimbursement_paid) due += Number(t.reimbursement || 0);
+    });
+    return due;
+  }
+
+  // Infer the next action for an open task → the button label on the Home list.
+  function clientAttentionAction(t) {
+    const feeDue = (t.service_fee != null && !t.fee_paid) || (t.reimbursement != null && !t.reimbursement_paid);
+    const hasRequestedDoc = (clientDocsCache || []).some(d => d.task_id === t.id && d.status === 'requested');
+    const hasOpenQuestions = (clientQuestionsCache || []).some(q => q.task_id === t.id && !q.answer && !q.answered_at);
+    if (hasRequestedDoc)   return { label: 'Upload',    primary: true  };
+    if (hasOpenQuestions)  return { label: 'Answer',    primary: true  };
+    if (t.status === 'review' || t.needs_approval || t.awaiting_approval)
+                           return { label: 'Review',    primary: false };
+    if (feeDue)            return { label: 'View bill',  primary: false };
+    return { label: 'Open', primary: false };
+  }
+
+  function renderClientHome() {
+    const pkr = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
+    const shortDate = ts => ts ? new Date(ts).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '';
+
+    // Header meta — company / today.
+    const meta = $('homeMeta');
+    if (meta) {
+      const coName = (clientCompanies && clientCompanies[0] && clientCompanies[0].name)
+        || (currentClient && currentClient.business_name) || '';
+      const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      meta.innerHTML = (coName ? `<span class="chome-co">${escapeHtml(coName)}</span><span class="chome-sep">/</span>` : '') + today;
+    }
+
+    // Tiles.
+    const open = (clientTasksCache || []).filter(t => t.status !== 'completed');
+    const unread = (clientMessagesCache || []).filter(m => m.sender_role === 'advisor' && !m.read_at).length;
+    if ($('stat-tasks'))  $('stat-tasks').textContent  = open.length;
+    if ($('stat-msgs'))   $('stat-msgs').textContent   = unread;
+    if ($('stat-paydue')) $('stat-paydue').textContent = pkr(clientPaymentDue());
+
+    // "Message <advisor>" link label.
+    const ml = $('homeMsgLink');
+    if (ml) ml.textContent = clientAdvisorFirst() ? ('Message ' + clientAdvisorFirst()) : 'Message your advisor';
+
+    // What needs your attention — open tasks, soonest due first.
+    const attn = $('homeAttention');
+    if (attn) {
+      const rows = open.slice().sort((a, b) => {
+        const ad = a.due_date ? new Date(a.due_date).getTime() : Infinity;
+        const bd = b.due_date ? new Date(b.due_date).getTime() : Infinity;
+        return ad - bd;
+      }).slice(0, 5);
+      attn.innerHTML = rows.length
+        ? rows.map(t => {
+            const act = clientAttentionAction(t);
+            return `<div class="attn-row">
+              <div class="attn-date">${escapeHtml(shortDate(t.due_date))}</div>
+              <div class="attn-title">${escapeHtml(t.title || 'Task')}</div>
+              <button class="attn-btn ${act.primary ? 'primary' : 'soft'}" onclick="switchTab('tasks')">${act.label}</button>
+            </div>`;
+          }).join('')
+        : `<div class="attn-empty">You're all caught up — nothing waiting on you right now.</div>`;
+    }
+
+    // With your advisor — in-progress services + recently completed.
+    const adv = $('homeAdvisor');
+    if (adv) {
+      const whoWorking = clientAdvisorFirst() ? (clientAdvisorFirst() + ' is working on this.') : 'Your advisor is working on this.';
+      const completed = (clientTasksCache || []).filter(t => t.status === 'completed')
+        .sort((a, b) => new Date(b.completed_at || 0) - new Date(a.completed_at || 0));
+      const items = [];
+      open.slice(0, 3).forEach(t => {
+        items.push(`<div class="adv-item">
+          <div class="adv-title">${escapeHtml(t.title || 'Service')}</div>
+          <div class="adv-note">${escapeHtml(whoWorking)}</div>
+        </div>`);
+      });
+      completed.slice(0, 2).forEach(t => {
+        const hasDoc = (clientDocsCache || []).some(d => d.task_id === t.id && d.status !== 'requested');
+        const when = t.completed_at ? ('Completed on ' + shortDate(t.completed_at)) : 'Completed';
+        items.push(`<div class="adv-item">
+          <div class="adv-title">${escapeHtml(t.title || 'Service')}</div>
+          <div class="adv-note">${when}</div>
+          ${hasDoc ? `<a class="adv-link" onclick="switchTab('documents')">View document</a>` : ''}
+        </div>`);
+      });
+      adv.innerHTML = items.length ? items.join('') : `<div class="adv-empty">Your advisor will post service updates here.</div>`;
+    }
   }
 
   // Show the client's company (or companies) on the Home dashboard — always,
@@ -5204,6 +5364,8 @@
     if ($('stat-tasks')) $('stat-tasks').textContent = openTasks;
     if ($('stat-docs')) $('stat-docs').textContent = docs;
     if ($('stat-msgs')) $('stat-msgs').textContent = unread;
+    // Keep the Home dashboard (tiles / attention / advisor) in sync.
+    if (typeof renderClientHome === 'function') renderClientHome();
     // Refresh compliance notification bell counter (no-op in advisor mode)
     if (typeof updateNotifCount === 'function') updateNotifCount();
   }
