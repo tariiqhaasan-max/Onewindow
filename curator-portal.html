@@ -4025,11 +4025,17 @@
     const bookkeeping = !!client.has_bookkeeping_access;
 
     // Build status banners as plain strings to avoid nested backtick ternaries
-    const prospectBanner = (isSuperAdmin && status === 'prospect')
+    const prospectBanner = (isSuperAdmin && status === 'prospect' && client.user_id)
       ? '<div class="prospect-banner"><div class="prospect-banner-text"><strong>This is a prospect.</strong> They can only message you right now — Tasks, Documents, and Home are locked until you start onboarding.</div>'
         + '<label class="prospect-email-check"><input type="checkbox" id="onboardSendEmail" checked><span>Email them the onboarding link</span></label>'
         + '<button class="btn-gold" id="startOnboardingBtn" onclick="startOnboarding(\'' + client.id + '\')">Start onboarding</button>'
         + '<span class="form-msg" id="onboardMsg"></span></div>'
+      : '';
+    // Portal-less working client (user_id null) — offer to create a login that
+    // links to THIS record (keeps their fees/tasks). Hidden once they have one.
+    const portalBanner = (!client.user_id && status !== 'dormant' && status !== 'closing')
+      ? '<div class="prospect-banner"><div class="prospect-banner-text"><strong>No portal yet.</strong> You\'re working this client without a login. Create a portal to give them access — they\'ll get a branded email to set a password, and everything you\'ve logged stays attached.</div>'
+        + '<button class="btn-gold" onclick="advisorCreateClientPortal(\'' + client.id + '\')">Create portal</button></div>'
       : '';
     const deactivateBanner = (isSuperAdmin && (status === 'active' || status === 'prospect'))
       ? '<div class="lifecycle-bar"><div class="lifecycle-text">Deactivating moves this client to <strong>Dormant</strong> (reversible). You can schedule deletion only after deactivating.</div>'
@@ -4086,6 +4092,8 @@
       </div>
 
       ${prospectBanner}
+
+      ${portalBanner}
 
       ${deactivateBanner}
 
@@ -7491,7 +7499,7 @@
           chip = '<span class="fin-retainer-chip">Portal created</span>';
         } else {
           chip = '<span class="fin-retainer-chip" style="color:#1f7a4d; background:#e7f6ee; border-color:#bfe5cf;">Working · no portal</span>';
-          actions = `<div class="wi-actions"><button class="btn-ghost btn-row" onclick="advisorOpenWorkingClient('${l.converted_to_client_id}')">Open in Clients ▸</button></div>`;
+          actions = `<div class="wi-actions"><button class="btn-gold btn-row" onclick="advisorCreateClientPortal('${l.converted_to_client_id}')">Create portal</button><button class="btn-ghost btn-row" onclick="advisorOpenWorkingClient('${l.converted_to_client_id}')">Open in Clients ▸</button></div>`;
         }
       } else if (l.accepted_at) {
         const who = l.assigned_to_me ? 'you' : escapeHtml(l.assigned_advisor_name || 'an advisor');
@@ -7596,6 +7604,46 @@
       p.classList.toggle('active', p.dataset.filter === 'all'));
     if (typeof renderClients === 'function') renderClients();
     if (typeof openClientDrawer === 'function') openClientDrawer(clientId);
+  };
+  // Give an already-working (portal-less) client a login. Attaches an auth
+  // account to the EXISTING curator_clients row (keeps their fees/tasks) via the
+  // curator-admin Worker's /attach-login endpoint, and emails the set-password
+  // link. Used on "Working · no portal" walk-ins and in the client drawer.
+  window.advisorCreateClientPortal = async function (clientId) {
+    if (!clientId) return;
+    if (!confirm('Create a Curator portal for this client? They\'ll get a branded email to set a password, and their login is linked to the record you\'ve been working — nothing you\'ve logged is lost.')) return;
+    const b = event && event.target;
+    if (b) { b.disabled = true; b.dataset._t = b.textContent; b.textContent = 'Creating…'; }
+    const reset = () => { if (b) { b.disabled = false; b.textContent = b.dataset._t || 'Create portal'; } };
+    try {
+      const { data: token } = await sb.auth.getSession();
+      const accessToken = token && token.session && token.session.access_token;
+      const res = await fetch(CURATOR_ADMIN_URL + '/attach-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + accessToken },
+        body: JSON.stringify({ client_id: clientId })
+      });
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok || !data.ok) {
+        if (res.status === 404 && /not found/i.test(data.error || '')) {
+          alert('The /attach-login endpoint isn\'t deployed yet. Deploy the updated curator-admin worker, then try again.');
+        } else if (res.status === 401 || res.status === 403) {
+          alert(data.error || 'You\'re not allowed to create a portal for this client.');
+        } else {
+          alert(data.error || 'Could not create the portal. Please try again.');
+        }
+        reset();
+        return;
+      }
+      if (typeof loadAdvisorWalkins === 'function') loadAdvisorWalkins();
+      if (typeof loadClients === 'function') await loadClients();
+      if (typeof renderClients === 'function') renderClients();
+      alert('Portal created. The client is now active and has been emailed a link to set their password.');
+    } catch (err) {
+      alert('Network error. Please try again.');
+      reset();
+    }
   };
   window.advisorWalkinPortal = function (leadId) {
     const b = event && event.target;
