@@ -2669,7 +2669,7 @@
       <div>
         <label class="field-label">Client</label>
         <div style="display:flex; gap:6px;">
-          <select class="field-input" id="qeClient" onchange="qeLoadCompanies()" style="flex:1; min-width:0;"></select>
+          <select class="field-input" id="qeClient" onchange="qeLoadCompanies();qeLoadTasks()" style="flex:1; min-width:0;"></select>
           <button type="button" class="btn-ghost" title="Add a one-off / temporary client" onclick="qeToggleTempForm()" style="padding:0 13px; font-size:16px; line-height:1;">＋</button>
         </div>
       </div>
@@ -2690,6 +2690,11 @@
         <button type="button" class="btn-ghost" onclick="qeToggleTempForm()">Cancel</button>
         <span class="form-msg" id="qeTempMsg"></span>
       </div>
+    </div>
+    <div id="qeTaskWrap" style="display:none; margin-bottom:4px;">
+      <label class="field-label">Add to an existing task (optional)</label>
+      <select class="field-input" id="qeTask" onchange="qeApplyTask()"><option value="">— New task —</option></select>
+      <p class="newtype-sub" id="qeTaskHint" style="margin:4px 0 0; display:none; color:#0f8a59;">Editing this task — the fee &amp; reimbursement below are its current values. Add the missing one and save to keep it as a single line.</p>
     </div>
     <label class="field-label">What was this for?</label>
     <input class="field-input" id="qeTitle" type="text" placeholder="e.g. SECP name reservation fee / advisory call">
@@ -7709,6 +7714,10 @@
     if ($('qeTempMsg')) { $('qeTempMsg').textContent = ''; $('qeTempMsg').className = 'form-msg'; }
     // Reset fields
     $('qeTitle').value = '';
+    $('qeTitle').readOnly = false; $('qeTitle').style.opacity = '';
+    if ($('qeTask')) $('qeTask').innerHTML = '<option value="">— New task —</option>';
+    if ($('qeTaskWrap')) $('qeTaskWrap').style.display = 'none';
+    if ($('qeTaskHint')) $('qeTaskHint').style.display = 'none';
     $('qeFee').value = '';
     $('qeReim').value = '';
     $('qeFeePaid').checked = false;
@@ -7738,6 +7747,63 @@
     (data || []).forEach(co => {
       sel.innerHTML += `<option value="${co.id}">${escapeHtml(co.name)}</option>`;
     });
+  };
+
+  // Populate the "add to an existing task" dropdown from the Overview feed
+  // (finTasksCache) for the chosen client, so a fee and a reimbursement for the
+  // same job land on ONE task instead of two separate lines.
+  window.qeLoadTasks = function () {
+    const clientId = $('qeClient') && $('qeClient').value;
+    const wrap = $('qeTaskWrap'), sel = $('qeTask');
+    if (!wrap || !sel) return;
+    sel.innerHTML = '<option value="">— New task —</option>';
+    if (!clientId || clientId.indexOf('temp:') === 0) { wrap.style.display = 'none'; qeApplyTask(); return; }
+    const tasks = (finTasksCache || []).filter(t => t.client_id === clientId);
+    if (!tasks.length) { wrap.style.display = 'none'; return; }
+    const fmt = v => Number(v || 0).toLocaleString('en-PK');
+    sel.innerHTML += tasks
+      .slice().sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''))
+      .map(t => {
+        const co = t.company_name ? ` (${t.company_name})` : '';
+        const bits = [];
+        if (Number(t.service_fee || 0) > 0)  bits.push('fee ' + fmt(t.service_fee));
+        if (Number(t.reimbursement || 0) > 0) bits.push('reimb ' + fmt(t.reimbursement));
+        const amt = bits.length ? ' — ' + bits.join(', ') : '';
+        return `<option value="${t.id}">${escapeHtml((t.title || 'Task') + co)}${escapeHtml(amt)}</option>`;
+      }).join('');
+    wrap.style.display = '';
+    sel.value = '';
+    qeApplyTask();
+  };
+
+  // When an existing task is chosen, prefill the form from it (title locked,
+  // current fee/reimbursement/paid/date shown) so saving updates that one task.
+  window.qeApplyTask = function () {
+    const tid = ($('qeTask') && $('qeTask').value) || '';
+    const titleEl = $('qeTitle'), hint = $('qeTaskHint');
+    if (!tid) {
+      if (titleEl) { titleEl.readOnly = false; titleEl.style.opacity = ''; }
+      if (hint) hint.style.display = 'none';
+      return;
+    }
+    const t = (finTasksCache || []).find(x => x.id === tid);
+    if (!t) return;
+    if (titleEl) { titleEl.value = t.title || ''; titleEl.readOnly = true; titleEl.style.opacity = '.65'; }
+    const coSel = $('qeCompany');
+    if (coSel && t.company_id) {
+      if (![...coSel.options].some(o => o.value === t.company_id)) {
+        const o = document.createElement('option');
+        o.value = t.company_id; o.textContent = t.company_name || 'Company';
+        coSel.appendChild(o);
+      }
+      coSel.value = t.company_id;
+    }
+    $('qeFee').value  = t.service_fee  != null ? t.service_fee  : '';
+    $('qeReim').value = t.reimbursement != null ? t.reimbursement : '';
+    $('qeFeePaid').checked  = !!t.fee_paid;
+    $('qeReimPaid').checked = !!t.reimbursement_paid;
+    if (t.completed_at) { const d = $('qeDate'); if (d) d.value = String(t.completed_at).slice(0, 10); }
+    if (hint) hint.style.display = '';
   };
 
   // Show/hide the inline "add a temporary client" form inside the fee modal.
@@ -7844,21 +7910,44 @@
       return;
     }
 
-    // 1) The entry itself — a completed task so it rolls up and the client sees it.
-    //    Firm-wide: via security-definer RPC so it works for ANY client, not
-    //    only ones assigned to this advisor (a direct insert would be RLS-blocked).
-    const { data: newTaskId, error } = await sb.rpc('curator_log_fee_entry', {
-      _client_id: clientId,
-      _company_id: companyId,
-      _title: title,
-      _service_fee: fee > 0 ? fee : null,
-      _reimbursement: reim > 0 ? reim : null,
-      _fee_paid: feePaid,
-      _reimbursement_paid: reimPaid,
-      _completed_at: completedISO
-    });
+    // 1) The entry itself. Either UPDATE an existing task (so a fee + a
+    //    reimbursement for the same job stay on ONE line) or INSERT a new
+    //    completed task. Both go through security-definer RPCs so they work
+    //    firm-wide (a direct write would be RLS-blocked for another advisor's
+    //    client). If curator_update_fee_entry is missing, tell the user to run
+    //    db/2026-12-31-update-fee-entry.sql.
+    const linkTaskId = ($('qeTask') && $('qeTask').value) || '';
+    let newTaskId, error;
+    if (linkTaskId) {
+      ({ data: newTaskId, error } = await sb.rpc('curator_update_fee_entry', {
+        _task_id: linkTaskId,
+        _company_id: companyId,
+        _title: title,
+        _service_fee: fee > 0 ? fee : null,
+        _reimbursement: reim > 0 ? reim : null,
+        _fee_paid: feePaid,
+        _reimbursement_paid: reimPaid,
+        _completed_at: completedISO
+      }));
+      if (error && /function|does not exist|schema cache/i.test(error.message || '')) {
+        btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)';
+        msg.textContent = 'Linking to an existing task needs a quick DB update — run db/2026-12-31-update-fee-entry.sql in Supabase, then try again.';
+        return;
+      }
+    } else {
+      ({ data: newTaskId, error } = await sb.rpc('curator_log_fee_entry', {
+        _client_id: clientId,
+        _company_id: companyId,
+        _title: title,
+        _service_fee: fee > 0 ? fee : null,
+        _reimbursement: reim > 0 ? reim : null,
+        _fee_paid: feePaid,
+        _reimbursement_paid: reimPaid,
+        _completed_at: completedISO
+      }));
+    }
     if (error) { btn.disabled = false; msg.style.color = 'var(--rose, #ab4232)'; msg.textContent = 'Could not save: ' + error.message; return; }
-    const task = { id: newTaskId };
+    const task = { id: newTaskId || linkTaskId };
 
     // 2) Optional receipt → storage + curator_files (kind: receipt), linked to the task.
     if (file) {
