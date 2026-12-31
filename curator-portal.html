@@ -989,6 +989,8 @@
   .tile-click:hover { filter: brightness(0.98); }
 
   /* ── Client Billing view ── */
+  .bill-toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+  .bill-stmt-btn { padding: 9px 18px; font-size: 13px; }
   .bill-summary { padding: 22px 26px; margin-bottom: 16px; }
   .bill-sum-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 18px; }
   .bill-sum-cell { display: flex; flex-direction: column; gap: 4px; }
@@ -4624,7 +4626,8 @@
     }
 
     // Summary card (concept: Fees + Expenses = Balance due).
-    let html = `<div class="card bill-summary">
+    let html = `<div class="bill-toolbar"><button class="btn-primary bill-stmt-btn" onclick="downloadStatement()">Download full statement ↓</button></div>
+      <div class="card bill-summary">
       <div class="bill-sum-row">
         <div class="bill-sum-cell"><span class="bill-sum-label">Fees due</span><span class="bill-sum-val">${pkr(feesDue)}</span></div>
         <span class="bill-sum-op">+</span>
@@ -4795,6 +4798,134 @@
 
     const safeName = ((currentClient && currentClient.full_name) || 'client').replace(/[^a-z0-9]+/gi, '-');
     doc.save(`Invoice-${invNo}-${safeName}.pdf`);
+  };
+
+  // Build a full account statement PDF: every billable item on one document.
+  window.downloadStatement = function () {
+    const jspdfNS = window.jspdf;
+    if (!jspdfNS || !jspdfNS.jsPDF) { alert('Statement generator is still loading — please try again in a moment.'); return; }
+
+    // Collect the same billable items the Billing view shows.
+    const items = [];
+    (clientTasksCache || []).forEach(t => {
+      const co = (clientCompanies || []).find(c => c.id === t.company_id);
+      const isRecurringCompliance = t.is_compliance && t.recurrence && t.recurrence !== 'none';
+      const retainer = co && co.annual_retainer != null ? Number(co.annual_retainer) : null;
+      const retainerActive = isRecurringCompliance && retainer && retainer > 0 && !!(co && co.retainer_accepted_at);
+      const fee  = (!retainerActive && t.service_fee != null) ? Number(t.service_fee) : 0;
+      const reim = t.reimbursement != null ? Number(t.reimbursement) : 0;
+      if (fee <= 0 && reim <= 0) return;
+      items.push({ t, co, fee, reim, feePaid: !!t.fee_paid, reimPaid: !!t.reimbursement_paid });
+    });
+    if (!items.length) { alert('There is nothing to include in a statement yet.'); return; }
+    // Oldest first for a ledger feel.
+    items.sort((a, b) => new Date(a.t.completed_at || a.t.created_at || 0) - new Date(b.t.completed_at || b.t.created_at || 0));
+
+    const feesDue = items.reduce((s, i) => s + (i.fee && !i.feePaid ? i.fee : 0), 0);
+    const expDue  = items.reduce((s, i) => s + (i.reim && !i.reimPaid ? i.reim : 0), 0);
+    const balance = feesDue + expDue;
+    const paidSoFar = items.reduce((s, i) => s + (i.fee && i.feePaid ? i.fee : 0) + (i.reim && i.reimPaid ? i.reim : 0), 0);
+
+    const { jsPDF } = jspdfNS;
+    const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+    const W = doc.internal.pageSize.getWidth();
+    const H = doc.internal.pageSize.getHeight();
+    const M = 48;
+    const NAVY = [24, 33, 28], FAINT = [120, 130, 125], GREEN = [21, 160, 106], AMBER = [178, 106, 26];
+    const pkr = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK');
+    const coName = (currentClient && currentClient.full_name) || 'Client';
+    const company = (clientCompanies && clientCompanies[0] && clientCompanies[0].name)
+      || (currentClient && currentClient.business_name) || '';
+
+    // Columns: Date | Description | Fee | Expenses | Status
+    const cDate = M + 2, cDesc = M + 78, cFee = W - M - 210, cExp = W - M - 110, cStat = W - M - 2;
+
+    function header() {
+      doc.setFillColor.apply(doc, GREEN); doc.roundedRect(M, 46, 16, 16, 3, 3, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor.apply(doc, NAVY);
+      doc.text('CURATOR', M + 26, 59);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor.apply(doc, FAINT);
+      doc.text('CLIENT PORTAL', M + 95, 59);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(20); doc.setTextColor.apply(doc, NAVY);
+      doc.text('STATEMENT', W - M, 58, { align: 'right' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor.apply(doc, FAINT);
+      doc.text(new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }), W - M, 74, { align: 'right' });
+    }
+    function billedTo() {
+      let y = 104;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor.apply(doc, FAINT);
+      doc.text('BILLED TO', M, y);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor.apply(doc, NAVY);
+      y += 16; doc.text(coName, M, y);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor.apply(doc, FAINT);
+      if (company) { y += 14; doc.text(company, M, y); }
+      if (currentClient && currentClient.email) { y += 14; doc.text(currentClient.email, M, y); }
+      return y;
+    }
+    function tableHead(y) {
+      doc.setFillColor(245, 248, 246); doc.rect(M, y, W - 2 * M, 24, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, FAINT);
+      doc.text('DATE', cDate, y + 16);
+      doc.text('DESCRIPTION', cDesc, y + 16);
+      doc.text('FEE', cFee, y + 16, { align: 'right' });
+      doc.text('EXPENSES', cExp, y + 16, { align: 'right' });
+      doc.text('STATUS', cStat, y + 16, { align: 'right' });
+      return y + 24;
+    }
+
+    header();
+    let y = billedTo() + 22;
+    y = tableHead(y);
+
+    items.forEach(i => {
+      if (y > H - 150) { doc.addPage(); header(); y = tableHead(90); }
+      const out = (i.fee && !i.feePaid ? i.fee : 0) + (i.reim && !i.reimPaid ? i.reim : 0);
+      const dateStr = i.t.completed_at ? new Date(i.t.completed_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—';
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor.apply(doc, FAINT);
+      doc.text(dateStr, cDate, y + 18);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor.apply(doc, NAVY);
+      const title = doc.splitTextToSize(i.t.title || 'Service', cFee - cDesc - 14);
+      doc.text(title[0] + (title.length > 1 ? '…' : ''), cDesc, y + 18);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor.apply(doc, NAVY);
+      doc.text(i.fee > 0 ? pkr(i.fee) : '—', cFee, y + 18, { align: 'right' });
+      doc.text(i.reim > 0 ? pkr(i.reim) : '—', cExp, y + 18, { align: 'right' });
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+      doc.setTextColor.apply(doc, out <= 0 ? [17, 122, 83] : AMBER);
+      doc.text(out <= 0 ? 'Paid' : pkr(out), cStat, y + 18, { align: 'right' });
+      y += 30;
+      doc.setDrawColor(238, 243, 241); doc.setLineWidth(0.8); doc.line(M, y, W - M, y);
+    });
+
+    // Totals block
+    if (y > H - 150) { doc.addPage(); header(); y = 110; }
+    y += 24;
+    const lineTotal = (label, val, color) => {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor.apply(doc, FAINT);
+      doc.text(label, cFee, y, { align: 'right' });
+      doc.setFont('helvetica', 'bold'); doc.setTextColor.apply(doc, color || NAVY);
+      doc.text(val, cStat, y, { align: 'right' });
+      y += 18;
+    };
+    lineTotal('Fees due', pkr(feesDue));
+    lineTotal('Expenses due', pkr(expDue));
+    if (paidSoFar > 0) lineTotal('Already settled', pkr(paidSoFar), [17, 122, 83]);
+    y += 6;
+    doc.setFillColor(217, 240, 228); doc.roundedRect(cFee - 10, y - 14, cStat - cFee + 12, 32, 5, 5, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor.apply(doc, balance <= 0 ? [17, 122, 83] : NAVY);
+    doc.text(balance <= 0 ? 'Settled in full' : 'Balance due', cFee, y + 6, { align: 'right' });
+    doc.setTextColor.apply(doc, balance <= 0 ? [17, 122, 83] : AMBER);
+    doc.text(pkr(balance), cStat, y + 6, { align: 'right' });
+
+    // Footer
+    y += 50;
+    doc.setDrawColor(229, 234, 232); doc.setLineWidth(1); doc.line(M, y, W - M, y);
+    y += 18;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor.apply(doc, FAINT);
+    const foot = 'Fees are Curator\'s charges. Expenses are government or third-party costs paid on your behalf, with receipts kept on file. To settle an outstanding balance, please contact your advisor to confirm the payment method. Thank you.';
+    doc.text(doc.splitTextToSize(foot, W - 2 * M), M, y);
+
+    const safeName = coName.replace(/[^a-z0-9]+/gi, '-');
+    doc.save(`Statement-${safeName}-${new Date().toISOString().slice(0, 10)}.pdf`);
   };
 
   // Show the client's company (or companies) on the Home dashboard — always,
