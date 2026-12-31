@@ -176,7 +176,7 @@
   .app-topbar {
     background: var(--paper); color: var(--ink);
     padding: 14px 32px; display: flex;
-    align-items: center; justify-content: space-between;
+    align-items: center; justify-content: flex-start; gap: 8px; flex-wrap: wrap;
     border-bottom: 1px solid var(--line);
   }
   .app-brand { display: flex; align-items: center; gap: 12px; }
@@ -499,8 +499,9 @@
     font-family: var(--font-sans);
   }
   .btn-danger:hover { background: #8c2e23; }
-  .app-user { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-soft); }
+  .app-user { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ink-soft); margin-left: auto; }
   .app-user-name { font-weight: 600; color: var(--ink); }
+  .app-ava { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--gold-soft); color: #117a53; font-size: 12px; font-weight: 700; letter-spacing: .3px; }
   .app-signout {
     background: transparent; color: var(--ink-soft);
     border: 1px solid var(--line); padding: 6px 14px; border-radius: 8px;
@@ -760,49 +761,24 @@
     margin-right: 4px;
   }
 
-  .app-main {
-    display: grid;
-    grid-template-columns: 220px 1fr;
-    min-height: calc(100vh - 53px);
-  }
-  @media (max-width: 720px) { .app-main { grid-template-columns: 1fr; } }
+  .app-main { min-height: calc(100vh - 61px); }
 
-  .app-side {
-    background: var(--sidebar-bg);
-    border-right: 1px solid var(--navy-soft);
-    padding: 24px 0;
-  }
+  /* Horizontal top nav — lives inside the top bar (mockup layout) */
+  .app-topnav { display: flex; align-items: stretch; gap: 2px; margin-left: 24px; }
   @media (max-width: 720px) {
-    .app-side {
-      display: flex; overflow-x: auto;
-      padding: 0; border-right: none; border-bottom: 1px solid var(--navy-soft);
-    }
+    .app-topnav { margin-left: 0; order: 3; width: 100%; overflow-x: auto; padding-top: 4px; }
   }
   .app-nav-item {
-    display: flex; align-items: center; gap: 10px;
-    padding: 11px 24px; font-size: 13px; color: var(--sidebar-text);
-    cursor: pointer; border-left: 3px solid transparent;
-    transition: all 0.15s;
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; font-size: 14px; color: var(--sidebar-text);
+    cursor: pointer; border-bottom: 2px solid transparent; font-weight: 500;
+    white-space: nowrap; transition: color .15s, border-color .15s;
   }
-  @media (max-width: 720px) {
-    .app-nav-item {
-      border-left: none; border-bottom: 3px solid transparent;
-      padding: 14px 18px; flex-shrink: 0;
-    }
-  }
-  .app-nav-item:hover { color: var(--sidebar-active); background: #f2f7f4; }
+  .app-nav-item:hover { color: var(--sidebar-active); }
   .app-nav-item.active {
-    color: var(--sidebar-active); font-weight: 700;
-    border-left-color: var(--gold); background: var(--gold-soft);
+    color: var(--sidebar-active); font-weight: 700; border-bottom-color: var(--gold);
   }
-  @media (max-width: 720px) {
-    .app-nav-item.active { border-left-color: transparent; border-bottom-color: var(--gold); }
-  }
-  .app-nav-section {
-    font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
-    color: var(--sidebar-text); padding: 16px 24px 6px; font-weight: 700; opacity: 0.7;
-  }
-  @media (max-width: 720px) { .app-nav-section { display: none; } }
+  .app-nav-section { display: none; }
 
   .app-content { padding: 32px 40px; background: var(--cream); min-height: 100%; }
   .app-content > .tab-pane.active { max-width: 1200px; margin: 0 auto; }
@@ -930,7 +906,7 @@
   .ov-donut { width: 124px; height: 124px; flex-shrink: 0; }
   .ov-donut-pct { font-size: 25px; font-weight: 700; fill: var(--ink); font-family: var(--font-sans); }
   .ov-cap { font-size: 12px; color: var(--ink-soft); margin: 0 0 4px; font-weight: 500; }
-  .ov-cash-val { font-size: 30px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -.4px; }
+  .ov-cash-val { font-size: 30px; font-weight: 700; color: #0f8a59; margin: 0; letter-spacing: -.4px; }
   .ov-sub { font-size: 12.5px; color: var(--ink-faint); margin: 5px 0 0; }
   .ov-out-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18px; }
   .ov-out-big { font-size: 30px; font-weight: 700; color: var(--ink); margin: 0; letter-spacing: -.4px; }
@@ -966,6 +942,10 @@
   .ov-settled { color: #15935f; font-weight: 700; }
   .ov-tip { font-size: 12.5px; color: var(--ink-faint); margin-top: 14px; }
   .pane-cur { font-size: 13px; font-weight: 600; color: var(--ink-faint); letter-spacing: 1px; vertical-align: middle; margin-left: 6px; }
+  .ov-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  .ov-h1 { margin: 0; font-size: 34px; }
+  .ov-header-actions { display: flex; align-items: center; gap: 10px; }
+  .ov-ghost { padding: 10px 14px; font-size: 15px; line-height: 1; }
 
   /* Forms */
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
@@ -2220,6 +2200,7 @@
         CURATOR <span id="brandSubtitle">client portal</span>
       </div>
     </div>
+    <nav class="app-topnav" id="appNav"></nav>
     <div class="app-user">
       <span class="app-user-name" id="userNameTop">—</span>
 
@@ -2246,14 +2227,12 @@
         </div>
       </div>
 
+      <span class="app-ava" id="userAva">—</span>
       <button class="app-signout" onclick="onSignOut()">Sign out</button>
     </div>
   </header>
 
   <div class="app-main">
-    <!-- Sidebar — populated dynamically based on role -->
-    <nav class="app-side" id="appNav"></nav>
-
     <main class="app-content">
 
       <!-- ═══════ CLIENT VIEW TABS ═══════ -->
@@ -2449,17 +2428,15 @@
       <!-- ═══════ ADVISOR VIEW TABS ═══════ -->
 
       <section class="tab-pane" id="tab-advisor-money" data-role="advisor">
-        <div class="pane-header">
-          <p class="pane-eyebrow">Your practice</p>
-          <h1 class="pane-title">Advisor overview <span class="pane-cur">PKR</span></h1>
-          <p class="pane-sub">Work delivered, fees you've earned, money you've laid out on clients' behalf, and what's still owed to you — your clients, plus anyone you've paid for.</p>
-        </div>
-        <div style="display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; align-items:center;">
-          <select class="field-input" id="finFilterAdvisor" style="max-width:220px; display:none;" onchange="renderAdvisorMoney();renderTempClients()">
-            <option value="">My clients</option>
-          </select>
-          <button class="btn-primary" onclick="openQuickEntry()" style="margin-left:auto;">＋ Add fee / reimbursement</button>
-          <button class="btn-ghost" onclick="loadAdvisorMoney(true)">↻ Refresh</button>
+        <div class="ov-header">
+          <h1 class="pane-title ov-h1">Advisor overview <span class="pane-cur">PKR</span></h1>
+          <div class="ov-header-actions">
+            <select class="field-input" id="finFilterAdvisor" style="max-width:220px; display:none;" onchange="renderAdvisorMoney();renderTempClients()">
+              <option value="">My clients</option>
+            </select>
+            <button class="btn-ghost ov-ghost" onclick="loadAdvisorMoney(true)" title="Refresh">↻</button>
+            <button class="btn-primary" onclick="openQuickEntry()">＋ Add entry</button>
+          </div>
         </div>
         <div id="finTiles"></div>
         <div id="finTableWrap" style="margin-top:8px;">
@@ -3093,6 +3070,7 @@
         ? '<span class="advisor-badge">Super Admin</span>'
         : '<span class="advisor-badge">Advisor</span>';
       $('userNameTop').textContent = advProfile.full_name || currentUser.email;
+      { const _a = $('userAva'); if (_a) _a.textContent = initialsOf(advProfile.full_name || currentUser.email || '?'); }
       $('adv-name').value = advProfile.full_name || '';
       $('adv-email').value = currentUser.email || '';
       $('adv-role').value = advProfile.role || 'advisor';
@@ -3152,6 +3130,7 @@
         : (currentUser.email || '').split('@')[0];
       $('brandSubtitle').textContent = isProspectClient ? 'let\u2019s talk' : 'client portal';
       $('userNameTop').textContent = currentClient && currentClient.full_name ? currentClient.full_name : currentUser.email;
+      { const _a = $('userAva'); if (_a) _a.textContent = initialsOf((currentClient && currentClient.full_name) || currentUser.email || '?'); }
       $('welcomeName').textContent = displayName || 'friend';
       $('stat-tasks').textContent = '0';
       $('stat-docs').textContent = '0';
@@ -3246,6 +3225,7 @@
     if (error) { showFormMsg('Could not save: ' + error.message, 'error'); return; }
     currentClient = data;
     $('userNameTop').textContent = data.full_name || currentUser.email;
+    { const _a = $('userAva'); if (_a) _a.textContent = initialsOf(data.full_name || currentUser.email || '?'); }
     $('welcomeName').textContent = (data.full_name || '').split(' ')[0] || 'friend';
     showFormMsg('Saved.', 'success');
   };
@@ -8047,6 +8027,9 @@
 
     // Bare-number formatter (PKR shown once near the title, like the mockup).
     const num = v => Number(v || 0).toLocaleString('en-PK');
+    // Soft avatar palette, picked deterministically from the client name.
+    const AVA = [['#e8edff', '#3f5bd9'], ['#dff3e8', '#15935f'], ['#efe7fb', '#7c53c7'], ['#fdeedd', '#c77f2a'], ['#fde7ec', '#c7425c'], ['#e2f3f6', '#1f8aa0']];
+    const avaOf = s => AVA[[...String(s || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % AVA.length];
 
     // Overdue = outstanding on priced tasks completed more than 30 days ago.
     const nowMs = Date.now();
@@ -8147,7 +8130,7 @@
         : '<span class="fin-zero">—</span>';
       const outCell = outAmt > 0 ? `<span class="ov-owed">${num(outAmt)}</span>` : `<span class="ov-settled">Settled</span>`;
       return `<tr class="ov-bal-row" id="finRow-${c.clientId}" onclick="finToggleClient('${c.clientId}')">
-          <td><span class="ov-avatar">${escapeHtml(initialsOf(name))}</span><span class="ov-bal-name">${escapeHtml(name)}</span>${retChip}</td>
+          <td><span class="ov-avatar" style="background:${avaOf(name)[0]};color:${avaOf(name)[1]}">${escapeHtml(initialsOf(name))}</span><span class="ov-bal-name">${escapeHtml(name)}</span>${retChip}</td>
           <td class="ov-bal-svc">${svc}</td>
           <td class="num">${num(invoiced)}</td>
           <td class="num">${num(received)}</td>
